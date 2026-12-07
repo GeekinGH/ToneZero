@@ -204,7 +204,7 @@ ToneZero 换了新的 bundle id（`com.tonezero.app`），与 ToneFit（`com.ton
 1. **原始提示音备份**——三个原件，各显示大小、时长、峰值（正常原件有声音，如 −3.5 dB）和备份时间。点播放可试听。这一页只读。
 2. **配对文件**——`aircard_pairing.plist`。Airlift 靠它访问系统卷，丢一份副本很关键：丢失后必须重新配对才能写提示音。点「分享配对文件」可以存到外部。
 3. **操作按钮**——「读取系统提示音」刷新当前设备状态（需要 Wi-Fi、LocalDevVPN 和配对文件，耗时几秒）；「导出备份为 ZIP」把三个原件打包带走。
-4. **静音缓存**——锁屏快路径要写入的那几个静音件，显示状态、文件数、生成时间和真实路径，也可以一键清除。它放在 Application Support 而不是备份文件夹里：那是可再生的派生数据，不是原件的副本。
+4. **静音缓存**——锁屏快捷指令要写入的那几个静音件，显示状态、文件数、生成时间和真实路径，也可以一键清除。它放在 Application Support 而不是备份文件夹里：那是可再生的派生数据，不是原件的副本。
 
 ![备份与缓存页](docs/screenshots/15-backup-files.webp)
 
@@ -370,7 +370,7 @@ livecontainer://livecontainer-launch?bundle-name=com.tonezero.app.app&open-url=d
 
 ## 想了解原理
 
-为什么快路径只写不读、为什么系统更新后必须重来一次、为什么读操作必须在前台——这些都写在[技术设计](TECHNICAL_DESIGN_zh-CN.md)里。日常使用不需要读它。
+为什么快速模式只写不读、为什么系统更新后必须重来一次、为什么读操作必须在前台——这些都写在[技术设计](TECHNICAL_DESIGN_zh-CN.md)里。日常使用不需要读它。
 
 ## 许可与致谢
 

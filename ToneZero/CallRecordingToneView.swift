@@ -205,9 +205,6 @@ struct ToneZeroRootView: View {
         if service.needsAirliftSetup {
             airliftSetupCard
         }
-        if case .silencedAfterRestart = displayState {
-            restartRestoreCard
-        }
         // Not part of the transport switch above: a tone that a failed read
         // left outside its folder is the most urgent thing on this screen and
         // must stay visible while an operation runs.
@@ -306,25 +303,6 @@ struct ToneZeroRootView: View {
         case .patched:
             return patchedSystemDetail
         }
-    }
-
-    /// iOS puts the default greetings back when the phone boots, so a silence
-    /// confirmed before this boot says nothing about the current files. Shown
-    /// instead of a confident "silenced" so the user is not misled between the
-    /// restart and the next check.
-    private var restartRestoreCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("The phone restarted", systemImage: "arrow.clockwise")
-                .font(.headline)
-                .foregroundStyle(.orange)
-
-            Text("iOS re-installs the original disclosure tones when the phone restarts, so the silence may be gone. Tap Check to confirm, or apply the silence again.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color.orange.opacity(0.12), in: .rect(cornerRadius: 16))
     }
 
     /// A failed read can leave one tone outside its system folder, because

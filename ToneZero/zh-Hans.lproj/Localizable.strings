@@ -137,8 +137,6 @@
 "Confirmed %@" = "已确认 %@";
 "Applied %@ · not checked since" = "应用时间 %@ · 此后未确认";
 "Applied %@ · the phone restarted afterwards, so iOS may have put the tones back" = "应用时间 %@ · 之后手机重启过，iOS 可能已把提示音放回去了";
-"The phone restarted" = "手机重启过";
-"iOS re-installs the original disclosure tones when the phone restarts, so the silence may be gone. Tap Check to confirm, or apply the silence again." = "手机重启后 iOS 会重新装回原始提示音，静音可能已经失效。点「检查」确认，或再点一次静音。";
 "An original-tone backup exists, but this version has no record of the change." = "存在原始提示音备份，但当前版本没有这次修改的记录。";
 "The original tones are in place." = "当前为原始提示音。";
 "Applied %@ · found original %@" = "应用时间 %@ · 发现原声 %@";

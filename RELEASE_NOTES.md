@@ -1,3 +1,34 @@
+## v2.1.5
+
+Unsigned IPA. Sideload with your own certificate.
+
+2.1.5 fixes one status bug introduced by the earlier restart handling.
+
+- **Check now clears the restart warning.** After a reboot iOS restores the
+  original disclosure tones, so a silence confirmed before the reboot is no
+  longer trusted and the home screen showed an orange "restarted" state. But a
+  check made *after* this boot is direct evidence: the code compared the check
+  time to the boot time the wrong way round, so a successful Check could never
+  clear the warning — only re-applying the silence did. That is fixed. A check
+  completed more than 30 seconds after boot now shows the silence as confirmed.
+- **No more duplicate restart message.** The separate orange "The phone
+  restarted" banner is gone. The status card already carries the restart state
+  and the Check action, so one message now says it once. The two strings that
+  only the removed banner used were deleted from both locales, which remain
+  349/349 in sync.
+- **Chinese docs use consistent terms.** The Chinese README and Technical
+  Design now use one term for the fast path and for the lock-screen Shortcut,
+  matching the English wording.
+
+Nothing else changed. The silence path is still one write from the per-device
+cache, about four seconds, in the background. No Siri phrases are registered;
+use your own Shortcut.
+
+Known behaviour, not a bug: the first time-of-day automation after a reboot
+runs 1–5 minutes late — iOS defers the trigger until the device is next active.
+
+<!-- build-info -->
+
 ## v2.1.4
 
 Unsigned IPA. Sideload with your own certificate.
@@ -37,7 +68,11 @@ own Shortcut.
 Known behaviour, not a bug: the first time-of-day automation after a reboot
 runs 1–5 minutes late — iOS defers the trigger until the device is next active.
 
-<!-- build-info -->
+**Build info — use this to verify you have the latest file:**
+
+- Commit: `1aa78f7f6b48ec085d9b0694d146922e86a4ce12`
+- Built (UTC): 2026-12-05T10:38:48Z
+- ToneZero: 10382929 bytes, SHA-256 `9197758a7f3444c7bfea54b10419fc3880313c35b779e391bd319aea2e3fdf10`
 
 ## v2.1.3
 

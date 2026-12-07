@@ -135,13 +135,18 @@ final class ToneZeroStatusStore: ObservableObject {
             let verifiedAt = record.lastVerifiedAt ?? Date()
             switch verdict {
             case .silenced:
-                // A restart invalidates a confirmed silence. iOS re-installs
-                // the default disclosure greetings on boot — verified on
-                // iOS 27: after one reboot all three files came back at their
-                // original sizes and peaks, one of them byte-identical to the
-                // backup. Trusting `lastVerdict` here would keep the home
-                // screen claiming "silenced" until the user checks by hand,
-                // which is exactly how this went unnoticed.
+                // A restart invalidates a *previous* confirmation: iOS
+                // re-installs the default disclosure greetings on boot —
+                // verified on iOS 27, where all three files came back at their
+                // original sizes and peaks, one byte-identical to the backup.
+                // But a check made *after* this boot is direct evidence and
+                // must win. Ignoring it meant Check could never clear the
+                // restart warning and only re-applying silence changed the
+                // state, contradicting the on-screen "Tap Check to confirm".
+                if let boot, let verified = record.lastVerifiedAt,
+                   verified.timeIntervalSince(boot) > 30 {
+                    return .silencedVerified(verified)
+                }
                 let reference = record.lastAppliedAt ?? record.lastVerifiedAt
                 if let boot, let reference, boot.timeIntervalSince(reference) > 30 {
                     return .silencedAfterRestart(reference)

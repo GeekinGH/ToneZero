@@ -335,7 +335,7 @@ The status line is a record, not a live reading. ToneZero is not a background se
 | *Silence is gone* | A check found the original tones back, after a reboot or iOS regeneration |
 | *Original tones* | Nothing applied, or originals restored on purpose |
 
-On iOS 27 the three greetings are re-installed from the system asset store on boot. After one reboot the files came back at their original sizes and peaks, one of them byte-identical to the backup. ToneZero detects the restart on its own and says so on the home screen instead of reporting a silence that is no longer there.
+On iOS 27 the three greetings are re-installed from the system asset store on boot. After one reboot the files came back at their original sizes and peaks, one of them byte-identical to the backup. ToneZero detects the restart on its own and says so on the home screen instead of reporting a silence that is no longer there. After a restart, a Check that measures silence moves the state from *Silenced · not confirmed after a restart* to *Silenced · confirmed*: a check made after boot is direct evidence of the current files. Earlier builds ignored that check and only updated the state when silence was applied again.
 
 Newer iOS versions are not hard-blocked. The home screen shows a soft “System version not verified” warning with **Continue Anyway** for the current session only; real operations decide whether the tone files are reachable.
 

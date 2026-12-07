@@ -137,8 +137,6 @@
 "Confirmed %@" = "Confirmed %@";
 "Applied %@ · not checked since" = "Applied %@ · not checked since";
 "Applied %@ · the phone restarted afterwards, so iOS may have put the tones back" = "Applied %@ · the phone restarted afterwards, so iOS may have put the tones back";
-"The phone restarted" = "The phone restarted";
-"iOS re-installs the original disclosure tones when the phone restarts, so the silence may be gone. Tap Check to confirm, or apply the silence again." = "iOS re-installs the original disclosure tones when the phone restarts, so the silence may be gone. Tap Check to confirm, or apply the silence again.";
 "An original-tone backup exists, but this version has no record of the change." = "An original-tone backup exists, but this version has no record of the change.";
 "The original tones are in place." = "The original tones are in place.";
 "Applied %@ · found original %@" = "Applied %@ · found original %@";
