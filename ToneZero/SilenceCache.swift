@@ -34,6 +34,13 @@ struct SilenceCacheEntry: Codable, Equatable {
     /// already silent before the cache was written — then these bytes are
     /// simply "what works on this device", with no original to compare to.
     let sourceHash: String
+    /// Length of the original this silence stands in for. The cache is
+    /// re-lengthened on the device when the slider moves, and that needs each
+    /// tone's own ceiling — no tone may be made longer than its original, and
+    /// the original itself is not in the cache. Optional so a manifest written
+    /// before the slider existed still decodes; a missing value falls back to
+    /// the backup folder, and failing that to the cached file's own length.
+    let originalSeconds: Double?
 }
 
 /// The manifest written next to the cached files.
@@ -43,6 +50,21 @@ struct SilenceCacheManifest: Codable, Equatable {
     let osBuild: String
     let language: String
     let generatorVersion: Int
+    /// Length the cached bytes were generated at. Optional so a manifest from
+    /// before the slider existed still decodes; a missing value is treated as
+    /// the shipped default.
+    let silenceSeconds: Double?
+    /// Whether these bytes are the fixed bundled shortest files rather than
+    /// generated ones. Optional so an older manifest still decodes; a missing
+    /// value means generated. Recorded because the two modes write different
+    /// files: a locked run must never write bytes from the mode the user just
+    /// switched away from, so a mismatch is rebuilt before the cache is read.
+    let bundled: Bool?
+    /// Which of the three lengths these bytes were written for. Optional so a
+    /// manifest from a beta build (which had a slider and no mode) still
+    /// decodes; a missing value makes the cache unusable rather than guessed at,
+    /// because a 1 s file from the slider era is not "equal to the original".
+    let mode: String?
     let entries: [SilenceCacheEntry]
 }
 
@@ -110,7 +132,10 @@ enum SilenceCache {
 
     /// Bump when the generator's output for the same input changes. It is part
     /// of the validity key, so an old cache is never written by new code.
-    static let generatorVersion = 1
+    /// v2: the generator accepts a target duration (the silence-length slider).
+    /// v3: the manifest records which of the three lengths the bytes were built
+    /// for; switching mode must invalidate a cache written for another one.
+    static let generatorVersion = 3
 
     private static let formatVersion = 1
     private static let manifestName = "manifest.json"
@@ -141,12 +166,31 @@ enum SilenceCache {
 
     /// Saves the silence that was just written to the device.
     ///
-    /// `tones` is `(name, silence, sourceHash)`; `sourceHash` is empty when the
-    /// slot was already silent, because there is no original to compare
-    /// against. The caller in `CallRecordingToneService` saves every slot or
-    /// none, so a gap should never be written here — `load` still reports one
-    /// as incomplete, because a cache left by an older build may have it.
-    static func save(tones: [(name: String, silence: Data, sourceHash: String?)]) throws {
+    /// `tones` is `(name, silence, sourceHash, originalSeconds)`; `sourceHash`
+    /// is empty when the slot was already silent, because there is no original
+    /// to compare against. The caller in `CallRecordingToneService` saves every
+    /// slot or none, so a gap should never be written here — `load` still
+    /// reports one as incomplete, because a cache left by an older build may
+    /// have it.
+    static func save(
+        tones: [(name: String, silence: Data, sourceHash: String?, originalSeconds: Double?)]
+    ) throws {
+        guard !tones.isEmpty else { return }
+        try write(
+            tones: tones,
+            mode: SilenceDuration.mode,
+            createdAt: Date()
+        )
+    }
+
+    /// Writes the files and the manifest. Shared by a full run (`save`) and by
+    /// the on-device rebuild (`rebuildIfNeeded`), so both always produce a
+    /// manifest that agrees with the bytes next to it.
+    private static func write(
+        tones: [(name: String, silence: Data, sourceHash: String?, originalSeconds: Double?)],
+        mode: SilenceMode,
+        createdAt: Date
+    ) throws {
         guard !tones.isEmpty else { return }
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -161,17 +205,21 @@ enum SilenceCache {
                     name: tone.name,
                     silenceHash: SilenceGenerator.sha256(tone.silence),
                     silenceBytes: tone.silence.count,
-                    sourceHash: tone.sourceHash ?? ""
+                    sourceHash: tone.sourceHash ?? "",
+                    originalSeconds: tone.originalSeconds
                 )
             )
         }
 
         let manifest = SilenceCacheManifest(
             format: formatVersion,
-            createdAt: Date(),
+            createdAt: createdAt,
             osBuild: environment.build,
             language: environment.language,
             generatorVersion: generatorVersion,
+            silenceSeconds: SilenceDuration.seconds,
+            bundled: mode == .bundled,
+            mode: mode.rawValue,
             entries: entries
         )
         let encoder = JSONEncoder()
@@ -191,6 +239,160 @@ enum SilenceCache {
         for name in contents where name != manifestName && !names.contains(name) {
             try? fm.removeItem(at: directory.appendingPathComponent(name))
         }
+    }
+
+    // MARK: - Re-lengthing on the device
+
+    /// What `rebuildIfNeeded` did.
+    enum RebuildOutcome: Equatable {
+        /// The cache already matches the selected settings, or none exists.
+        case notNeeded
+        /// The bytes were regenerated at the selected length or mode.
+        case rebuilt(files: Int)
+        /// The cache is there but could not follow the settings. The caller
+        /// reports the reason; the next unlocked run rebuilds it from the
+        /// device instead.
+        case failed(String)
+    }
+
+    /// Brings the cached bytes to the settings the user has now.
+    ///
+    /// Why this exists: the cache is only usable while its recorded length
+    /// matches the slider, so the old behaviour — invalidate on a length
+    /// change — turned every slider move into "quick mode unavailable until you
+    /// silence again with the screen unlocked". That is backwards: the phone
+    /// holds three silent files whose codec, sample rate and channels are
+    /// already known to be accepted, and only their length has to change.
+    ///
+    /// Regenerating from the cached file itself is enough *because the
+    /// generator only uses its input as a format template* — every sample it
+    /// encodes is zero. So this is a purely local operation: no device session,
+    /// no read, no tunnel. It is the same work a full run does minus the round
+    /// trips.
+    ///
+    /// `bundledTones` supplies the fixed bytes for the shortest mode. The
+    /// per-tone ceiling comes from `originalSeconds` in the manifest; a cache
+    /// written before that field existed borrows the lengths from
+    /// `fallbackOriginals`, and if those are gone too it keeps the length it
+    /// already has rather than guessing something longer.
+    static func rebuildIfNeeded(
+        mode: SilenceMode,
+        bundledTones: [String: Data],
+        fallbackOriginals: () -> [String: Double]
+    ) -> RebuildOutcome {
+        let manifestURL = directory.appendingPathComponent(manifestName)
+        guard let raw = try? Data(contentsOf: manifestURL) else { return .notNeeded }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let manifest = try? decoder.decode(SilenceCacheManifest.self, from: raw) else {
+            return .failed("unreadable manifest")
+        }
+        // A cache this build cannot trust must not be rewritten by guesswork:
+        // after a system update the originals may have a new format, and only
+        // a real read can learn it.
+        guard manifest.format == formatVersion,
+              manifest.generatorVersion == generatorVersion else {
+            return .failed("generator changed")
+        }
+        let environment = currentEnvironment
+        guard manifest.osBuild == environment.build else { return .failed("system updated") }
+        guard manifest.language == environment.language else { return .failed("language changed") }
+        guard !manifest.entries.isEmpty else { return .notNeeded }
+
+        // A manifest from the slider builds records no mode. Its bytes were
+        // generated at a slider value, so they are not a valid `original`
+        // state even when the recorded length looks like it; rebuilding once
+        // is what makes the migration land on the right bytes.
+        let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:))
+        if recorded == mode { return .notNeeded }
+
+        var originals: [String: Double]?
+        var rebuilt: [(name: String, silence: Data, sourceHash: String?, originalSeconds: Double?)] = []
+        for entry in manifest.entries {
+            let ext = (entry.name as NSString).pathExtension
+            let target: Double?
+            switch mode {
+            case .bundled:
+                target = nil
+            case .generated:
+                target = SilenceDuration.minimum
+            case .original:
+                // The original's own length, from the manifest when it was
+                // recorded, else from the backup folder. With neither, the
+                // cached file's length is *not* a safe stand-in: it may itself
+                // be a 0.04 s file from the other mode, and regenerating from
+                // it would "restore" the wrong length. Refusing leaves the old
+                // cache intact and lets the next unlocked run read the tones.
+                var known = entry.originalSeconds
+                if known == nil {
+                    if originals == nil { originals = fallbackOriginals() }
+                    known = originals?[entry.name]
+                }
+                guard let known else {
+                    return .failed("original length unknown for \(entry.name)")
+                }
+                target = known
+            }
+
+            let bytes: Data
+            if mode == .bundled {
+                guard let bundled = bundledTones[entry.name], !bundled.isEmpty else {
+                    return .failed("bundled bytes missing for \(entry.name)")
+                }
+                bytes = bundled
+            } else {
+                guard let template = try? Data(
+                    contentsOf: directory.appendingPathComponent(entry.name)
+                ) else {
+                    return .failed("missing \(entry.name)")
+                }
+                do {
+                    bytes = try SilenceGenerator.generateSilence(
+                        matching: template, pathExtension: ext, targetDuration: target)
+                } catch {
+                    return .failed("\(entry.name): \(error.localizedDescription)")
+                }
+                // The generator verifies format, rate and channels itself; a
+                // length that overshot its own target would still be silent and
+                // still write, so it is checked here before it is kept.
+                if let target,
+                   let produced = duration(ofBytes: bytes, pathExtension: ext),
+                   abs(produced - target) > 0.15 {
+                    return .failed(
+                        "\(entry.name): \(String(format: "%.3f", produced)) s for "
+                        + "\(String(format: "%.2f", target)) s"
+                    )
+                }
+            }
+            rebuilt.append((entry.name, bytes, entry.sourceHash, entry.originalSeconds))
+        }
+
+        do {
+            // createdAt is kept: it dates the run that proved these settings
+            // work on this device, which is what the age is read for.
+            try write(
+                tones: rebuilt, mode: mode,
+                createdAt: manifest.createdAt)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+        return .rebuilt(files: rebuilt.count)
+    }
+
+    /// Length of a file in the cache, measured rather than assumed.
+    private static func duration(of name: String) -> Double? {
+        let url = directory.appendingPathComponent(name)
+        guard FileManager.default.fileExists(atPath: url.path),
+              case .success(let spec) = SilenceGenerator.probe(url: url),
+              spec.duration > 0 else { return nil }
+        return spec.duration
+    }
+
+    /// Length of a tone held in memory.
+    private static func duration(ofBytes data: Data, pathExtension ext: String) -> Double? {
+        guard case .success(let spec) = SilenceGenerator.probe(data, pathExtension: ext),
+              spec.duration > 0 else { return nil }
+        return spec.duration
     }
 
     // MARK: - Reading
@@ -231,6 +433,14 @@ enum SilenceCache {
         }
         if manifest.language != environment.language {
             return .unusable(.environmentChanged(String(localized: "the system language changed")))
+        }
+        // Which of the three lengths these bytes stand for. Comparing the mode
+        // rather than a number covers all three at once, and a manifest from a
+        // slider build records nothing here — those bytes were generated at a
+        // slider value, so they match none of the three and must be rebuilt.
+        guard let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:)),
+              recorded == SilenceDuration.mode else {
+            return .unusable(.environmentChanged(String(localized: "the silence setting changed")))
         }
 
         var byName: [String: SilenceCacheEntry] = [:]
@@ -307,6 +517,10 @@ enum SilenceCache {
         if manifest.language != environment.language {
             return .stale(String(localized: "the system language changed"))
         }
+        guard let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:)),
+              recorded == SilenceDuration.mode else {
+            return .stale(String(localized: "the silence setting changed"))
+        }
         return .ready(files: manifest.entries.count, createdAt: manifest.createdAt)
     }
 
@@ -325,7 +539,10 @@ enum SilenceCache {
             return "silence cache: unreadable"
         }
         let age = Int(Date().timeIntervalSince(manifest.createdAt) / 60)
+        let length = manifest.silenceSeconds.map { String(format: "%.2f", $0) } ?? "default"
+        let mode = manifest.mode ?? "slider-era"
         return "silence cache: \(manifest.entries.count) tones, \(age) min old, "
-            + "os=\(manifest.osBuild), lang=\(manifest.language), gen=\(manifest.generatorVersion)"
+            + "os=\(manifest.osBuild), lang=\(manifest.language), gen=\(manifest.generatorVersion), "
+            + "mode=\(mode), length=\(length)s"
     }
 }

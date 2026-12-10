@@ -72,7 +72,6 @@
 "Airlift requires an active Wi-Fi connection. LocalDevVPN does not work over cellular." = "Airlift 需要已连接的 Wi-Fi。LocalDevVPN 无法在蜂窝网络下工作。";
 "Connect this iPhone to a Wi-Fi network to continue. ToneZero will continue automatically once Wi-Fi is available." = "请将这台 iPhone 连接到 Wi-Fi 后继续。Wi-Fi 可用时 ToneZero 会自动继续。";
 "Import pairing file" = "导入配对文件";
-"Set a custom device IP for the loopback connection, and inspect the live network interfaces." = "为回环连接设置自定义设备 IP，并查看实时网络接口。";
 "Custom Device IP" = "自定义设备 IP";
 "The loopback connection dials this address. Leave it blank to use the built-in default (%@). Set it only if your LocalDevVPN uses a different device IP." = "回环连接会拨向此地址。留空则使用内置默认值（%@）。仅当你的 LocalDevVPN 使用不同的设备 IP 时才需设置。";
 "Save" = "保存";
@@ -106,8 +105,6 @@
 "The silence was written, but the result could not be verified automatically. Use \"Check tone status\" to confirm." = "静音已写入，但未能自动校验结果。可使用“校验提示音状态”手动确认。";
 
 /* 配对入口与覆盖警告 */
-"Pairing & Files" = "配对与文件";
-"Check the loopback connection, pair again, or import a different pairing file at any time." = "随时检查回环连接、重新配对，或导入另一份配对文件。";
 "Replace the pairing file?" = "要覆盖配对文件吗？";
 "Continue" = "继续";
 
@@ -116,8 +113,6 @@
 "No original tone backup found on this device." = "这台设备上没有找到原始提示音备份。";
 "Export backup as ZIP" = "导出备份为 ZIP";
 "Backup Folder" = "备份文件夹";
-"Pairing File" = "配对文件";
-"Airlift uses this file to reach the system volume. Keep a copy: without it, reading or changing the tones needs a new pairing." = "Airlift 依靠这个文件访问系统卷。请留一份副本：丢失后必须重新配对才能读写提示音。";
 "Share pairing file" = "分享配对文件";
 "Missing" = "缺失";
 "Backup archive ready." = "备份压缩包已生成。";
@@ -354,26 +349,52 @@
 "Locked-screen silence ready · cached %1$@ · %2$d files" = "锁屏静音已就绪 · 缓存于 %1$@ · %2$d 个文件";
 "Locked-screen silence not ready · tap Silence once with the screen unlocked" = "锁屏静音未就绪 · 请在解锁状态点一次“静音”";
 "Locked-screen silence not ready · %@" = "锁屏静音未就绪 · %@";
-"Silence Cache" = "静音缓存";
-"State" = "状态";
 "Files" = "文件数";
-"Cached" = "缓存时间";
 "Not built yet" = "尚未生成";
 "Ready · %d files" = "已就绪 · %d 个文件";
 "Unusable · %@" = "不可用 · %@";
-"Forget Cached Silence" = "清除静音缓存";
-"Silence cache forgotten" = "静音缓存已清除";
 "The next run reads the tones again and rebuilds the cache. Until then a locked-screen run has nothing to write and will refuse." = "下一次运行会重新读取提示音并重建缓存。在那之前，锁屏运行没有可写的内容，会直接拒绝。";
 "Replaces the two beeps at the start and end of a call recording with silence. Recording itself keeps working." = "把通话录音开头和结尾那两声提示音换成静音，录音本身照常工作。";
-"Backup & Cache" = "备份与缓存";
+"Quick mode" = "快速模式";
+"Ready · %1$d files · cached %2$@" = "已就绪 · %1$d 个文件 · 缓存于 %2$@";
+"Forget cached silence" = "清除静音缓存";
+"Open the backup folder directly inside ToneZero, without a third-party file tool." = "直接在 ToneZero 内打开备份文件夹，无需第三方文件工具。";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals." = "让这台设备静音的那几个文件。保存下来后，快捷指令可以在锁屏状态下完成静音。改动静音时长或模式时，它会在本机就地重建——不读取、不过隧道——所以快速模式照常可用；万一重建失败，下一次解锁运行时也会用提示音本身补做。它放在 Application Support，而不放进备份文件夹——它是派生数据，不是原件的副本。";
+"Local test build (%@) — not a published release. Behaviour may still change before it ships." = "本地测试版（%@）——不是已发布的正式版本，行为在正式发布前仍可能变化。";
 "Copy path" = "复制路径";
 "Path copied" = "路径已复制";
 "Show all %d interfaces" = "显示全部 %d 个接口";
 "Cellular" = "蜂窝";
 "Tunnel · in use" = "隧道 · 使用中";
 "Written by ToneZero itself. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "由 ToneZero 自己写入。卸载或重装会连它一起删掉，要留底请导出 ZIP 存到别处。";
-"The bytes that made this device silent, kept so a locked-screen run can write them in one step instead of reading all three tones back. It sits in Application Support rather than in the backup folder: it is rebuilt data, not a copy of the originals. After clearing, the next run reads the tones again — until then a locked-screen run has nothing to write and will refuse." = "让这台设备静音的那几个文件。保存下来后，锁屏运行只需一次写入，不必把三个提示音读回来。它放在 Application Support，而不放进备份文件夹——它是可再生的派生数据，不是原件的副本。清除后，下次运行会重新读取提示音；在那之前，锁屏运行没有可写的内容，会直接拒绝。";
-"Inspect the original-tone backup and the pairing file, play a copy to hear it, read the tones installed on the device now, clear the silence cache, or export everything as a ZIP." = "查看原件备份与配对文件、试听副本、读取设备当前安装的提示音、清除静音缓存，或把全部内容导出成 ZIP。";
 "Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes — and say nothing about whether ToneZero can reach the device, so they stay folded away." = "只列出真正承载流量的接口。其余属于 iOS 自己——回环、AirDrop、AirPlay、IPsec 旁路、副卡数据面——它们说明不了 ToneZero 能不能连上设备，所以折叠起来。";
-"Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (Settings › Backup & Cache)." = "重新配对会覆盖当前的配对文件。如果这台设备已经能读取或改写提示音，请先在「设置 › 备份与缓存」导出配对文件。";
 "Locked-screen silence not ready · no usable original backup" = "锁屏静音未就绪 · 没有可用的原始备份";
+"The recording tones were silenced at the new length." = "录音提示音已按新时长静音。";
+"Backup folder" = "备份文件夹";
+"Silence cache folder" = "静音缓存文件夹";
+"The silence cache has not been built yet." = "静音缓存还没有生成。";
+"Browse backup folder" = "浏览备份文件夹";
+"Browse silence cache folder" = "浏览静音缓存文件夹";
+"Folder path" = "文件夹路径";
+"This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one." = "这是 ToneZero 在这台设备上使用的文件夹。正常安装和 LiveContainer 客人容器里的实际位置不同，所以这里显示实时路径，而不是写死的一个。";
+"Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them." = "点按文件即可分享。这里显示的是设备上的实际文件，提前导出留存，重装清空后就不丢了。";
+
+"Airlift" = "Airlift";
+"Silence customisation · experimental" = "静音自定义 · 实验性";
+"Original length" = "原件等长";
+"Forget the cached silence?" = "要清除锁屏静音副本吗？";
+"Forget" = "清除";
+"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "在解锁状态下跑一次静音之前，锁屏快捷指令将没有可写入的字节。清除后无法撤销，但副本会用设备上的提示音重新生成。";
+"Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "重新配对、导入另一份配对文件、分享当前这份，或设置回环地址。分享按钮放在那一页，因为配对文件是唯一一旦丢失就必须重新配对的数据。";
+"Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "试听每个原件的副本，读取当前设备上已安装的提示音，或把全部内容导出为 ZIP。";
+"Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen)." = "重新配对会覆盖当前的配对文件。如果这台设备已经能读取或改写提示音，请先用本页的分享按钮导出配对文件。";
+"Generated minimum · about 0.04 s" = "生成最短 · 约 0.04 秒";
+"Bundled minimum · 0.01–0.02 s" = "内置极限 · 0.01–0.02 秒";
+"Each tone at its own original length. The only combination confirmed on other devices." = "每条按自己的原件时长生成。这是唯一在其他设备上实测可行的组合。";
+"The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices." = "编码器会把 0.02 秒输入写成两个 packet，约 0.04 秒。录音开始明显更早，但其他设备上尚未验证。";
+"Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS." = "直接写入随 App 附带的三个固定文件——m4a 0.01 秒，两个 caf 各 0.02 秒。最短，但固定字节不会跟随 iOS 的格式变化。";
+"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "实验性 · 只有原件等长在其他设备上实测可行。若录音失败，请改回「原件等长」。";
+"Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away." = "录音要等这个文件播完才开始，所以静音越短、录音开始越早。「原件等长」不改动任何东西：每条都按自己的原件时长精确重建——不会多出 0.02 秒——即使三条长度互不相同。这个选择会在下一次静音时写入设备；下方的锁屏副本会立刻重建。";
+"The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "Airlift 用来访问系统卷的配对记录。请在 App 之外留一份副本：重新配对会覆盖这个文件，而没有它就无法读取或改写提示音。";
+"No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "还没有配对文件。先运行 Airlift 设置；配对记录生成后，这里才会出现分享入口。";
+"the silence setting changed" = "静音设置已改变";

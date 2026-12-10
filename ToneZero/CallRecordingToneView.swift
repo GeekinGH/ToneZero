@@ -520,14 +520,9 @@ struct ToneZeroRootView: View {
         return "\(systemText)  ToneZero v\(appVersion)"
     }
 
-    /// Marketing version plus build number, e.g. `2.5.1 (9)`.
-    private var appVersion: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        guard !version.isEmpty else { return build }
-        guard !build.isEmpty else { return version }
-        return "\(version) (\(build))"
-    }
+    /// Marketing version plus build number, e.g. `2.1.5 (41)` — with the beta
+    /// label appended when this binary is a local test build.
+    private var appVersion: String { BuildChannel.displayVersion }
 
     /// Title for the write confirmation. Built from the pending action so the
     /// alert stays a single modifier — stacking two `.alert`s on one view made

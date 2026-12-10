@@ -112,9 +112,47 @@ enum SystemCompatibility {
 
 /// Which channel this build belongs to.
 ///
-/// It reaches the log only — never the UI — so an exported log can be tied to
-/// the exact binary that produced it. Flip this to `"release"` when the branch
-/// is prepared for a published version; nothing else depends on it.
+/// A local test build carries a `ToneZeroBetaLabel` entry in its Info.plist that
+/// no release build has: `scripts/local-build-check.sh --beta "beta 4"` adds it
+/// after the archive. That way one line of source identifies every beta — the
+/// label is part of the binary, so it can also be read on the phone where the
+/// build script's output is not visible — and a release cannot accidentally
+/// ship the word "beta" because nothing in the project sets the key.
 enum BuildChannel {
-    static let name = "release"
+
+    /// `nil` for a release build.
+    static var betaLabel: String? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "ToneZeroBetaLabel") as? String
+        else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static var isBeta: Bool { betaLabel != nil }
+
+    /// For the log: `release`, or the beta label itself.
+    static var name: String { betaLabel ?? "release" }
+
+    /// `2.1.5 (41)`, or `2.1.5 (41) · beta 4` on a test build. Read from the
+    /// bundle rather than hard-coded, so it moves with the build settings.
+    static var displayVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        let base: String
+        if version.isEmpty && build.isEmpty {
+            base = "?"
+        } else if version.isEmpty {
+            base = build
+        } else if build.isEmpty {
+            base = version
+        } else {
+            base = "\(version) (\(build))"
+        }
+        guard let betaLabel else { return base }
+        return "\(base) · \(betaLabel)"
+    }
+
+    /// One token for a log line: `2.1.5 (41) release`, `2.1.5 (41) beta 4`.
+    static var logLabel: String { "\(displayVersion) \(name)" }
 }

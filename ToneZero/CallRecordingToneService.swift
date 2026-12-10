@@ -437,7 +437,10 @@ final class CallRecordingToneService: ObservableObject {
         if readiness == .tunnelUnreachable { readiness = .unknown }
         updateNetworkState()
         refreshBackupState()
-        // Cheap: reads one small JSON file, no hashing, no device call.
+        // Cheap: reads one small JSON file, no hashing, no device call. If the
+        // silence settings moved while this screen was away, the cached bytes
+        // are re-lengthened first so the line below reports the truth.
+        syncSilenceCacheWithSettings()
         silenceCacheSummary = SilenceCache.summary()
         // Records a restart or a system-environment change if either happened
         // since the last visit, then republishes the state line.
@@ -889,10 +892,94 @@ final class CallRecordingToneService: ObservableObject {
     /// cannot live without must be present, and a file an older build wrote
     /// must never be pushed into the system folder by this one.
     private func loadSilenceCache() -> SilenceCacheState {
-        SilenceCache.load(
+        // The bytes' length, not their format, is what a settings change
+        // breaks. Rebuilding them here keeps both callers — the foreground run
+        // and a locked-screen Shortcut — working after the slider moved.
+        syncSilenceCacheWithSettings()
+        return SilenceCache.load(
             requiredNames: files.filter { !$0.optional }.map(\.name),
             allowedNames: Set(files.map(\.name))
         )
+    }
+
+    /// Brings the cached silent bytes to the length and mode selected now.
+    ///
+    /// Local work only: the generator uses its input as a format template, so
+    /// the cached file can stand in for the original and no device session is
+    /// opened. Without this, moving the slider made the cache "unusable — the
+    /// silence length changed", and both quick mode and every Shortcut refused
+    /// until the user silenced again with the screen unlocked.
+    @discardableResult
+    private func syncSilenceCacheWithSettings() -> Bool {
+        let mode = SilenceDuration.mode
+        let bundled = mode == .bundled ? bundledSilenceBytes() : [:]
+        let outcome = SilenceCache.rebuildIfNeeded(
+            mode: mode,
+            bundledTones: bundled,
+            fallbackOriginals: { [self] in backupOriginalDurations() }
+        )
+        switch outcome {
+        case .notNeeded:
+            return false
+        case .rebuilt(let count):
+            ToneZeroLog.shared.append(
+                "silenceCache: rebuilt \(count) tones for mode="
+                + "\(mode.rawValue) (\(String(format: "%.2f", SilenceDuration.seconds))s) "
+                + "— \(SilenceCache.describe())"
+            )
+            silenceCacheSummary = SilenceCache.summary()
+            return true
+        case .failed(let reason):
+            ToneZeroLog.shared.append(
+                "silenceCache: could not follow the settings — \(reason); "
+                + "the next unlocked run rebuilds it from the device"
+            )
+            return false
+        }
+    }
+
+    /// Called by Settings as the slider moves, so the locked-screen copy is
+    /// rebuilt in the same breath and the row that reports it is never stale.
+    @discardableResult
+    func followSilenceSettings() -> SilenceCacheSummary {
+        syncSilenceCacheWithSettings()
+        silenceCacheSummary = SilenceCache.summary()
+        return silenceCacheSummary
+    }
+
+    /// Drops the cached copy and republishes the state the home screen shows.
+    /// One call site instead of the view clearing files and the two screens
+    /// disagreeing about what is on disk.
+    func forgetSilenceCache() {
+        SilenceCache.clear()
+        silenceCacheSummary = SilenceCache.summary()
+        ToneZeroLog.shared.append("silenceCache: forgotten by the user")
+    }
+
+    /// The fixed shortest files, keyed by the system tone name they replace.
+    private func bundledSilenceBytes() -> [String: Data] {
+        var out: [String: Data] = [:]
+        for file in files {
+            guard let url = resourceURL(for: file), let data = try? Data(contentsOf: url) else {
+                continue
+            }
+            out[file.name] = data
+        }
+        return out
+    }
+
+    /// Original lengths from the backup folder, for a cache written before the
+    /// manifest recorded them. Three local probes, only on a re-length.
+    private func backupOriginalDurations() -> [String: Double] {
+        var out: [String: Double] = [:]
+        for file in files {
+            let url = backupURL(for: file)
+            guard FileManager.default.fileExists(atPath: url.path),
+                  case .success(let spec) = SilenceGenerator.probe(url: url),
+                  spec.duration > 0 else { continue }
+            out[file.name] = spec.duration
+        }
+        return out
     }
 
     /// Keeps the bytes a full run just wrote, so the next background run can
@@ -905,7 +992,7 @@ final class CallRecordingToneService: ObservableObject {
     /// because a cache missing one tone is worse than no cache — the fast path
     /// would then leave one announcement audible and call it success.
     private func cacheSilence(originals: [Data?], silence: [Data?]) {
-        var tones: [(name: String, silence: Data, sourceHash: String?)] = []
+        var tones: [(name: String, silence: Data, sourceHash: String?, originalSeconds: Double?)] = []
         for (index, file) in files.enumerated() {
             guard let data = silence.indices.contains(index) ? silence[index] : nil else {
                 ToneZeroLog.shared.append(
@@ -914,7 +1001,20 @@ final class CallRecordingToneService: ObservableObject {
                 return
             }
             let original = originals.indices.contains(index) ? originals[index] : nil
-            tones.append((file.name, data, original.map { SilenceGenerator.sha256($0) }))
+            // The original's own length is recorded so the cache can be
+            // re-lengthened from itself when the slider moves, without reading
+            // anything off the device and without guessing a ceiling.
+            let originalSeconds = original.flatMap { data -> Double? in
+                guard case .success(let spec) = SilenceGenerator.probe(
+                    data, pathExtension: file.originalExtension), spec.duration > 0
+                else { return nil }
+                return spec.duration
+            }
+            tones.append((
+                file.name, data,
+                original.map { SilenceGenerator.sha256($0) },
+                originalSeconds
+            ))
         }
         do {
             try SilenceCache.save(tones: tones)
@@ -995,6 +1095,26 @@ final class CallRecordingToneService: ObservableObject {
                 if current.count == files.count,
                    zip(files, current).allSatisfy({ $0.1 != nil && toneIsSilent($0.1, file: $0.0) }) {
                     refreshBackupState()
+                    // The device is silent, but possibly at an older length.
+                    // A slider change must still take effect: if the installed
+                    // bytes do not match the selected length and a usable
+                    // original backup exists, regenerate from the backup and
+                    // write again. Without a backup there is nothing to derive
+                    // the new length from, so keep the old no-op behaviour.
+                    let backups = (try? readBackupsTolerant()) ?? []
+                    if !deviceSilenceMatchesTarget(current, originals: backups),
+                       isUsableBackup(backups) {
+                        ToneZeroLog.shared.append(
+                            "applySilentTone: already silent at a different length, rebuilding from backup"
+                        )
+                        let rebuilt = try silentTones(for: backups)
+                        try await writeTones(rebuilt, using: backend)
+                        cacheSilence(originals: backups, silence: rebuilt)
+                        ToneZeroStatusStore.shared.noteApplied(readBack: false)
+                        finishSuccess(String(localized: "The recording tones were silenced at the new length."))
+                        ToneZeroLog.shared.append("applySilentTone: rebuilt at new length")
+                        return
+                    }
                     ToneZeroStatusStore.shared.noteApplied(readBack: true)
                     // A device that was already silent before this build has no
                     // cache yet, and an automation would refuse every trigger
@@ -1864,6 +1984,22 @@ final class CallRecordingToneService: ObservableObject {
     /// to restore later.
     private func silentTones(for current: [Data?]) throws -> [Data?] {
         try files.enumerated().map { index, file in
+            // Bundled-shortest mode writes the fixed asset bytes directly. This
+            // bypasses the generator entirely — including its one-packet
+            // priming floor — so the m4a can be 0.01 s and the two caf files
+            // 0.02 s. No read of the original, no format detection, no slider.
+            if SilenceDuration.writesBundledBytes {
+                guard let url = resourceURL(for: file) else {
+                    throw CallRecordingToneError.invalidToneBundle
+                }
+                let data = try Data(contentsOf: url)
+                let seconds = (try? SilenceGenerator.probe(url: url).get().duration) ?? -1
+                ToneZeroLog.shared.append(
+                    "silentTones: \(file.name) bundled minimum "
+                    + "(\(data.count) bytes, declared=\(String(format: "%.3f", seconds))s)"
+                )
+                return data
+            }
             let data = current.indices.contains(index) ? current[index] : nil
             guard let data else {
                 guard let url = resourceURL(for: file) else {
@@ -1882,14 +2018,25 @@ final class CallRecordingToneService: ObservableObject {
                 return data
             }
             do {
+                // `original` passes this tone's own length, not nothing: with no
+                // target the generator keeps the input's frames and the encoder
+                // adds a priming packet, which is exactly the 0.02 s overshoot.
+                // `generated` passes the encoder floor.
+                let target = SilenceDuration.generationTarget(
+                    original: data, pathExtension: file.originalExtension)
                 let result = try SilenceGenerator.generateSilenceDetailed(
-                    matching: data, pathExtension: file.originalExtension
+                    matching: data, pathExtension: file.originalExtension,
+                    targetDuration: target
                 )
                 SilenceFingerprintCache.insert(SilenceGenerator.sha256(result.data))
+                let actual = result.generatedSpec.duration
                 ToneZeroLog.shared.append(
                     "silentTones: generated \(file.name) silence "
                     + "(\(result.data.count) bytes, strategy=\(result.strategy.rawValue), "
-                    + "format=\(result.generatedSpec.formatName))"
+                    + "format=\(result.generatedSpec.formatName), "
+                    + "mode=\(SilenceDuration.mode.rawValue), "
+                    + "target=\(target.map { String(format: "%.2f", $0) } ?? "own"), "
+                    + "actual=\(String(format: "%.3f", actual))s)"
                 )
                 return result.data
             } catch {
@@ -1900,6 +2047,70 @@ final class CallRecordingToneService: ObservableObject {
                 throw CallRecordingToneError.unsupportedTone(file.name, detail)
             }
         }
+    }
+
+    /// Whether the silence currently installed already matches the selected
+    /// length. Used to detect a slider change on an already-silent device:
+    /// "already silent" alone is not enough, because the bytes on the device
+    /// may be from an older, longer silence. Probing costs three local decodes
+    /// and no device round trip.
+    private func deviceSilenceMatchesTarget(_ current: [Data?], originals: [Data?]) -> Bool {
+        // Bundled mode targets fixed bytes, not a duration: compare the bytes
+        // on the device with the bundled assets. Generated silence at the same
+        // declared length is a different file and must be rebuilt, otherwise
+        // switching mode on an already-silent device would be a silent no-op.
+        if SilenceDuration.writesBundledBytes {
+            for (index, file) in files.enumerated() {
+                guard let data = current.indices.contains(index) ? current[index] : nil,
+                      let url = resourceURL(for: file),
+                      let bundled = try? Data(contentsOf: url),
+                      SilenceGenerator.sha256(data) == SilenceGenerator.sha256(bundled) else {
+                    return false
+                }
+            }
+            return true
+        }
+        // One encoder packet plus priming is under 60 ms; 0.15 s tolerates that
+        // while still telling the 0.04 s floor apart from a full-length tone.
+        let tolerance = 0.15
+        for (index, file) in files.enumerated() {
+            guard let data = current.indices.contains(index) ? current[index] : nil else {
+                return false
+            }
+            guard case .success(let spec) = SilenceGenerator.probe(
+                data, pathExtension: file.originalExtension) else {
+                return false
+            }
+            switch SilenceDuration.mode {
+            case .bundled:
+                return false
+            case .generated:
+                // The floor is two packets, so the target is ~0.04 s. A tone
+                // left from another mode is far longer than that and is rebuilt.
+                if spec.duration > 0.2 { return false }
+                // Bundled bytes are also short, so length alone cannot tell the
+                // two modes apart. Comparing bytes makes the switch take effect
+                // instead of being a silent no-op on an already-short device.
+                if let url = resourceURL(for: file),
+                   let bundled = try? Data(contentsOf: url),
+                   SilenceGenerator.sha256(data) == SilenceGenerator.sha256(bundled) {
+                    return false
+                }
+            case .original:
+                // Each tone is its own original's length, so the expectation is
+                // per-tone. With no backup to read there is nothing to compare
+                // against; the installed silence is then the best available and
+                // is left alone rather than stretched by guesswork.
+                let original = originals.indices.contains(index) ? originals[index] : nil
+                guard let original,
+                      case .success(let originalSpec) = SilenceGenerator.probe(
+                        original, pathExtension: file.originalExtension) else {
+                    continue
+                }
+                if abs(spec.duration - originalSpec.duration) > tolerance { return false }
+            }
+        }
+        return true
     }
 
     private func resourceURL(for file: ToneFile) -> URL? {

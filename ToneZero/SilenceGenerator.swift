@@ -400,10 +400,67 @@ enum SilenceGenerator {
         return 0
     }
 
+    /// Packets the encoder will actually write for a requested length.
+    /// Compressed encoders snap to their packet grid and emit at least two
+    /// packets: one packet of input still produces a priming packet on top, so
+    /// a 0.02 s request becomes 0.04 s on disk. LPCM writes exact frames.
+    private static func targetPackets(
+        for target: Double,
+        formatID: AudioFormatID,
+        sampleRate: Double,
+        framesPerPacket: UInt32
+    ) -> Int {
+        let rate = max(sampleRate, 1)
+        if formatID == kAudioFormatLinearPCM {
+            return max(1, Int((target * rate).rounded()))
+        }
+        let fpp = max(Int(framesPerPacket), 1)
+        return max(2, Int((target * rate / Double(fpp)).rounded()))
+    }
+
+    /// Frames to feed the encoder so the written file is `target` seconds long.
+    /// Both Opus and AAC emit one priming packet beyond the packets derived
+    /// from the input, so feeding P-1 packets yields exactly P output packets —
+    /// the requested length, not requested + one packet. LPCM has no priming.
+    private static func inputFrames(
+        for target: Double,
+        formatID: AudioFormatID,
+        sampleRate: Double,
+        framesPerPacket: UInt32
+    ) -> Int {
+        let packets = targetPackets(
+            for: target, formatID: formatID,
+            sampleRate: sampleRate, framesPerPacket: framesPerPacket)
+        if formatID == kAudioFormatLinearPCM { return packets }
+        return (packets - 1) * max(Int(framesPerPacket), 1)
+    }
+
+    /// The length the written file will have for a requested target, used as
+    /// the verification baseline so half-packet rounding is not a false fail.
+    private static func expectedDuration(
+        for target: Double,
+        formatID: AudioFormatID,
+        sampleRate: Double,
+        framesPerPacket: UInt32
+    ) -> Double {
+        let rate = max(sampleRate, 1)
+        if formatID == kAudioFormatLinearPCM {
+            return Double(targetPackets(
+                for: target, formatID: formatID,
+                sampleRate: sampleRate, framesPerPacket: framesPerPacket)) / rate
+        }
+        let fpp = max(Int(framesPerPacket), 1)
+        return Double(targetPackets(
+            for: target, formatID: formatID,
+            sampleRate: sampleRate, framesPerPacket: framesPerPacket))
+            * Double(fpp) / rate
+    }
+
     /// Attempt 1: rebuild silence in the original format.
     private static func sameFormatSilence(
         originalURL: URL,
         spec: ToneSpec,
+        targetSeconds: Double?,
         directory: URL,
         fileType: AudioFileTypeID
     ) throws -> Data {
@@ -423,7 +480,15 @@ enum SilenceGenerator {
                 var output = asbd
                 if output.mSampleRate <= 0 { output.mSampleRate = spec.sampleRate }
                 if output.mChannelsPerFrame == 0 { output.mChannelsPerFrame = spec.channels }
-                let frames = Int((spec.duration * spec.sampleRate).rounded())
+                let frames: Int
+                if let target = targetSeconds {
+                    frames = inputFrames(
+                        for: target, formatID: output.mFormatID,
+                        sampleRate: output.mSampleRate,
+                        framesPerPacket: output.mFramesPerPacket)
+                } else {
+                    frames = Int((spec.duration * spec.sampleRate).rounded())
+                }
                 guard frames > 0 else { throw SilenceGenerationError.zeroDuration(spec.formatName) }
                 switch writeSilenceFile(
                     inputFrames: frames, outputASBD: &output, fileType: fileType, to: url
@@ -443,6 +508,7 @@ enum SilenceGenerator {
     /// to change when the original codec cannot be encoded by this device.
     private static func compatibleFallbackSilence(
         spec: ToneSpec,
+        targetSeconds: Double?,
         directory: URL,
         fileType: AudioFileTypeID
     ) throws -> Data {
@@ -455,12 +521,27 @@ enum SilenceGenerator {
         let url = directory.appendingPathComponent(
             "fallback.\(outputExtension(for: fileType))")
         if asbd.mFormatID == kAudioFormatLinearPCM {
-            let frames = Int((spec.duration * spec.sampleRate).rounded())
+            let frames: Int
+            if let target = targetSeconds {
+                frames = inputFrames(
+                    for: target, formatID: asbd.mFormatID,
+                    sampleRate: asbd.mSampleRate, framesPerPacket: asbd.mFramesPerPacket)
+            } else {
+                frames = Int((spec.duration * spec.sampleRate).rounded())
+            }
             guard frames > 0 else { throw SilenceGenerationError.zeroDuration(spec.formatName) }
             try writeLPCMSilence(asbd: asbd, packetCount: frames, fileType: fileType, to: url)
         } else {
             var output = asbd
-            let frames = Int((spec.duration * spec.sampleRate).rounded())
+            let frames: Int
+            if let target = targetSeconds {
+                frames = inputFrames(
+                    for: target, formatID: output.mFormatID,
+                    sampleRate: output.mSampleRate,
+                    framesPerPacket: output.mFramesPerPacket)
+            } else {
+                frames = Int((spec.duration * spec.sampleRate).rounded())
+            }
             guard frames > 0 else { throw SilenceGenerationError.zeroDuration(spec.formatName) }
             switch writeSilenceFile(
                 inputFrames: frames, outputASBD: &output, fileType: fileType, to: url
@@ -486,7 +567,8 @@ enum SilenceGenerator {
         _ data: Data,
         pathExtension: String,
         against original: ToneSpec,
-        requireSameFormat: Bool
+        requireSameFormat: Bool,
+        expectedDuration: Double? = nil
     ) -> SilenceVerification {
         guard case .success(let generated) = probe(data, pathExtension: pathExtension) else {
             let reason = probeFailureText(data, pathExtension: pathExtension)
@@ -503,10 +585,14 @@ enum SilenceGenerator {
             issues.append("channels \(original.channels) → \(generated.channels)")
         }
         // Lossy encoders add at most a couple of priming packets. LPCM is exact.
+        // When a shorter silence was requested, compare against that target
+        // instead of the original's length — otherwise every short file would
+        // be rejected as "too short" and generation would fail.
         let packetSeconds = Double(original.framesPerPacket) / max(original.sampleRate, 1)
         let tolerance = min(0.5, max(0.05, packetSeconds * 3))
-        if abs(generated.duration - original.duration) > tolerance {
-            issues.append(String(format: "duration %.3f → %.3f s", original.duration, generated.duration))
+        let wanted = expectedDuration ?? original.duration
+        if abs(generated.duration - wanted) > tolerance {
+            issues.append(String(format: "duration %.3f → %.3f s", wanted, generated.duration))
         }
         guard let loudness = ToneLoudnessMeter.measure(data, pathExtension: pathExtension) else {
             issues.append("generated file could not be decoded")
@@ -531,6 +617,24 @@ enum SilenceGenerator {
         }
     }
 
+    /// Removes the container padding AVFoundation reserves, then re-checks the
+    /// result exactly like a fresh candidate. A compaction that cannot be
+    /// verified is thrown away: the padded bytes play identically, so there is
+    /// no reason to risk writing an edit this parser got wrong.
+    private static func compacted(
+        _ data: Data,
+        pathExtension ext: String,
+        against spec: ToneSpec,
+        requireSameFormat: Bool,
+        expectedDuration: Double?
+    ) -> Data {
+        guard let slim = SilenceCompactor.compact(data, pathExtension: ext) else { return data }
+        let verdict = verify(
+            slim, pathExtension: ext, against: spec,
+            requireSameFormat: requireSameFormat, expectedDuration: expectedDuration)
+        return verdict.ok ? slim : data
+    }
+
     // MARK: - Public entry points
 
     /// Generate silence with a three-step policy:
@@ -539,9 +643,15 @@ enum SilenceGenerator {
     ///    can encode (the fallback verified by ios-calltone-silence issue 2);
     /// 3. otherwise throw with both failure reasons so the user can file an
     ///    issue. Nothing is returned in that case, so nothing can be written.
+    ///
+    /// `targetDuration` overrides only the length. Format, sample rate,
+    /// channels and container still come from the original — those are what
+    /// decide whether the device accepts the file. Pass nil (the default) to
+    /// keep the original's length, which is the historical behaviour.
     static func generateSilenceDetailed(
         matching original: Data,
-        pathExtension: String
+        pathExtension: String,
+        targetDuration: Double? = nil
     ) throws -> SilenceGenerationResult {
         let ext = normalizedExtension(pathExtension)
         let tmp = FileManager.default.temporaryDirectory
@@ -566,16 +676,31 @@ enum SilenceGenerator {
         let fileType = fileType(for: ext)
         let originalDescription = specSummary(spec)
 
+        // Length is the only field the user may change. Build a generation
+        // spec from the original with duration (and its packet count) replaced
+        // so both attempts derive frame counts from the target. The real spec
+        // is still passed to verify for format/rate/channel checks.
+        var generationSpec = spec
+        if let target = targetDuration, target > 0 {
+            generationSpec.duration = target
+            generationSpec.packetCount = 0
+        }
+
         var sameFormatDetail: String
         do {
             let candidate = try sameFormatSilence(
-                originalURL: originalURL, spec: spec, directory: tmp, fileType: fileType)
+                originalURL: originalURL, spec: generationSpec,
+                targetSeconds: targetDuration, directory: tmp, fileType: fileType)
             let verdict = verify(
-                candidate, pathExtension: ext, against: spec, requireSameFormat: true)
+                candidate, pathExtension: ext, against: spec, requireSameFormat: true,
+                expectedDuration: targetDuration)
             if verdict.ok {
+                let output = compacted(
+                    candidate, pathExtension: ext, against: spec,
+                    requireSameFormat: true, expectedDuration: targetDuration)
                 return SilenceGenerationResult(
-                    data: candidate, strategy: .sameFormat,
-                    generatedSpec: (try? probe(candidate, pathExtension: ext).get()) ?? spec)
+                    data: output, strategy: .sameFormat,
+                    generatedSpec: (try? probe(output, pathExtension: ext).get()) ?? generationSpec)
             }
             sameFormatDetail = verdict.summary
         } catch {
@@ -585,13 +710,18 @@ enum SilenceGenerator {
         var fallbackDetail: String
         do {
             let candidate = try compatibleFallbackSilence(
-                spec: spec, directory: tmp, fileType: fileType)
+                spec: generationSpec, targetSeconds: targetDuration,
+                directory: tmp, fileType: fileType)
             let verdict = verify(
-                candidate, pathExtension: ext, against: spec, requireSameFormat: false)
+                candidate, pathExtension: ext, against: spec, requireSameFormat: false,
+                expectedDuration: targetDuration)
             if verdict.ok {
+                let output = compacted(
+                    candidate, pathExtension: ext, against: spec,
+                    requireSameFormat: false, expectedDuration: targetDuration)
                 return SilenceGenerationResult(
-                    data: candidate, strategy: .compatibleFallback,
-                    generatedSpec: (try? probe(candidate, pathExtension: ext).get()) ?? spec)
+                    data: output, strategy: .compatibleFallback,
+                    generatedSpec: (try? probe(output, pathExtension: ext).get()) ?? generationSpec)
             }
             fallbackDetail = verdict.summary
         } catch {
@@ -608,7 +738,12 @@ enum SilenceGenerator {
     /// Compatibility wrapper: returns only the bytes. Callers that want the
     /// strategy for logging should use `generateSilenceDetailed`.
     @discardableResult
-    static func generateSilence(matching original: Data, pathExtension: String) throws -> Data {
-        try generateSilenceDetailed(matching: original, pathExtension: pathExtension).data
+    static func generateSilence(
+        matching original: Data,
+        pathExtension: String,
+        targetDuration: Double? = nil
+    ) throws -> Data {
+        try generateSilenceDetailed(
+            matching: original, pathExtension: pathExtension, targetDuration: targetDuration).data
     }
 }

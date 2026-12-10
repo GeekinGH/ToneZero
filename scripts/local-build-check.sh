@@ -14,11 +14,29 @@
 # Usage:
 #   bash scripts/local-build-check.sh            # compile check
 #   bash scripts/local-build-check.sh --ipa      # also package an unsigned IPA
+#   bash scripts/local-build-check.sh --ipa --beta "beta 4"
+#                                                # same, labelled a test build
 #   EXPECTED_XCODE=27.0 bash scripts/...         # pin the toolchain (default)
 #
 # Exit code 0 means the archive built; 1 means it failed. The full log path is
 # printed either way.
 set -uo pipefail
+
+MAKE_IPA="${MAKE_IPA:-0}"
+# Empty means a normal build. A label is written into the built Info.plist as
+# `ToneZeroBetaLabel`, which the app shows next to its version — so a test build
+# installed on the phone says so, and no source edit or version bump is needed
+# per beta. Nothing in the project sets this key, so a release cannot carry it.
+BETA_LABEL=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ipa) MAKE_IPA=1 ;;
+    --beta) shift; BETA_LABEL="${1:-beta}" ;;
+    --beta=*) BETA_LABEL="${1#--beta=}" ;;
+    *) echo "[WARN] unknown argument: $1" ;;
+  esac
+  shift
+done
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -140,11 +158,21 @@ fi
 echo
 echo "Local pre-check passed. Push the code, then push the v* tag to publish."
 
-# --- 5. Optional: unsigned IPA for a side-loading tool --------------------
+# --- 5. Optional: beta label, then an unsigned IPA for a side-loading tool --
 # The release workflow builds its own IPA; this one exists so a test build can
 # be installed without a CI round trip. It is byte-for-byte the archived app,
 # just wrapped in Payload/ the way every side-loading tool expects.
-if [ "${1:-}" = "--ipa" ] || [ "${MAKE_IPA:-0}" = "1" ]; then
+if [ -n "$BETA_LABEL" ]; then
+  # Added after the archive and before packaging: the app is unsigned here, so
+  # editing its Info.plist cannot invalidate a signature. The app reads the key
+  # and appends it to the version it displays.
+  /usr/libexec/PlistBuddy -c "Delete :ToneZeroBetaLabel" "$APP" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :ToneZeroBetaLabel string $BETA_LABEL" "$APP" \
+    || fail "could not write the beta label into $APP"
+  echo "[OK]   beta label: $BETA_LABEL"
+fi
+
+if [ "$MAKE_IPA" = "1" ] || [ "${MAKE_IPA:-0}" = "1" ]; then
   IPA="${IPA_PATH:-/tmp/ToneZero-local.ipa}"
   APP_BUNDLE="$(dirname "$APP")"
   STAGE="$(mktemp -d)"

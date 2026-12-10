@@ -1,97 +1,61 @@
-## v2.1.5
+## v2.1.6
 
 Unsigned IPA. Sideload with your own certificate.
 
-2.1.5 fixes one status bug introduced by the earlier restart handling.
+2.1.6 replaces the experimental silence-length slider with three named choices,
+gives Settings a structure that says what each piece of data is, and stops the
+generated silence files from carrying a 32 KB pad of empty container space.
 
-- **Check now clears the restart warning.** After a reboot iOS restores the
-  original disclosure tones, so a silence confirmed before the reboot is no
-  longer trusted and the home screen showed an orange "restarted" state. But a
-  check made *after* this boot is direct evidence: the code compared the check
-  time to the boot time the wrong way round, so a successful Check could never
-  clear the warning — only re-applying the silence did. That is fixed. A check
-  completed more than 30 seconds after boot now shows the silence as confirmed.
-- **No more duplicate restart message.** The separate orange "The phone
-  restarted" banner is gone. The status card already carries the restart state
-  and the Check action, so one message now says it once. The two strings that
-  only the removed banner used were deleted from both locales, which remain
-  349/349 in sync.
-- **Chinese docs use consistent terms.** The Chinese README and Technical
-  Design now use one term for the fast path and for the lock-screen Shortcut,
-  matching the English wording.
+- **Three choices instead of a slider.** `Settings › Silence customisation` now
+  offers **Original length** (the default), **Generated minimum** and **Bundled
+  minimum**. The slider was the wrong control for a release: one number covered
+  three tones of three different lengths, so a value just under the longest
+  original read as "slightly shorter" while doing something different to each
+  tone — and nothing on screen said so. The three choices say what each one
+  does. Original length is the untouched behaviour and the only one confirmed
+  on other devices; the other two are marked experimental, with the warning
+  shown only when one of them is selected.
+- **Original length is exact, per tone.** Each tone is regenerated at its own
+  original length, on the codec's packet grid, with the encoder's priming
+  packet compensated. Nothing is stretched toward the longest tone and nothing
+  comes out 0.02 s longer than its source. The row no longer prints the three
+  lengths: they are read from the device, so the numbers differ between an
+  English and a Chinese phone, and a line of figures read like a spec.
+- **Changing the choice no longer breaks quick mode.** The selected mode is part
+  of the cache key, but a mismatch is now repaired instead of reported: the
+  locked-screen copy is rebuilt on the device from the cached bytes — no device
+  read, no tunnel, no foreground run — so quick mode and every Shortcut keep
+  working the moment the choice changes. A rebuild is verified before it is
+  kept; if it fails, the old copy stays and the next unlocked run rebuilds it
+  from the originals. Before this, a length change turned every Shortcut into
+  "the silence length changed" until the user silenced again with the screen
+  open.
+- **Settings is grouped by what the data is.** The old "Backup & Pairing" page
+  is gone. **Airlift** holds pairing and now carries a visible "Share pairing
+  file" row with its size — it was a toolbar icon inside the setup sheet, which
+  was too easy to miss for the one record whose loss means pairing again.
+  **Original Tone Backup** holds the three originals only. **Silence
+  customisation · experimental** holds the three choices, and **Quick mode**
+  holds the cache state, the folder and the clear. Silence is no longer the
+  first section: it is a test-grade optimisation, not the reason anyone opens
+  Settings.
+- **Clearing the quick-mode copy asks first.** It is an alert with Cancel, not a
+  one-button popover that a mis-tap could fire.
+- **Generated silence no longer carries a 32 KB pad.** `AVAudioFile` reserves a
+  `free` chunk (CAF) or `free` box (MP4) for a file that might grow and never
+  returns it, so a 0.02 s silence was 32,774 bytes of which 49 were audio. The
+  padding is now dropped — an MP4 box is removed and every `stco`/`co64` offset
+  reduced by its size — and the compacted bytes are decoded and re-verified
+  before they are kept; if the container does not parse as expected, the padded
+  bytes are used. A tone is a few hundred bytes instead of tens of KB, the
+  three-file cache is about 1 KB, and the exported ZIP no longer carries the
+  padding. The cache key is unchanged, so no existing copy is invalidated.
+- **The home status row speaks the selected language.** The middle step read
+  "Silence" on a Chinese phone because its string was missing from the Chinese
+  catalogue; it now reads 静音, next to 备份 and 检查.
 
-Nothing else changed. The silence path is still one write from the per-device
-cache, about four seconds, in the background. No Siri phrases are registered;
-use your own Shortcut.
-
-Known behaviour, not a bug: the first time-of-day automation after a reboot
-runs 1–5 minutes late — iOS defers the trigger until the device is next active.
+Upgrading from a beta build that had the slider keeps the phone's behaviour:
+"use bundled" becomes Bundled minimum, a shortened custom value becomes
+Generated minimum, and a value at the top becomes Original length.
 
 <!-- build-info -->
-
-## v2.1.4
-
-Unsigned IPA. Sideload with your own certificate.
-
-2.1.4 reads all three call-recording tones in **one** AirTraffic session instead
-of three. The point is safety, not just speed: a tone spends less time outside
-its system folder.
-
-- **Batch read with one transaction.** The native core adds `al_exploit_read_files`,
-  which moves out, reads and writes back all three tones inside a single tunnel
-  session. A file that is absent or fails to come back is reported in its own
-  slot, so a missing optional `StartDisclosure.caf` does not sink the other two.
-  If any recovered file cannot be written back, the core writes **every** byte
-  it recovered back in one batch before failing; ToneZero then repairs all
-  tones from the local backup instead of starting another read that could move
-  a file on top of a missing one. A full run drops from seven device round trips
-  to four, and measured read time fell from about 21 s to 9–10 s on a test
-  device. Older native libraries are detected and keep the original per-file
-  reads.
-- **The "beep" wording was wrong.** What ToneZero silences is the spoken
-  disclosure — "This call will be recorded" — heard by both sides. The timer-like
-  "du du du" and the short "dang" at the start, and the recurring tone in a long
-  call, are outside the files this app can change and remain audible. The README
-  and Technical Design now say so.
-- **Screenshots load faster.** Fifteen images were resized and converted to
-  WebP; the set is about 77% smaller. The three LiveContainer links are now
-  separate, tappable-to-copy blocks labelled silence / check / restore.
-- **Attribution expanded.** The README and Technical Design now state that the
-  AirliftFFI native core comes from AirCard-iOS (MIT), that ToneZero keeps its
-  changes as an additive patch rather than a fork, and that CI rebuilds it from
-  a pinned commit.
-
-Nothing else changed. The background silence path is still one write from the
-per-device cache, about four seconds. No Siri phrases are registered; use your
-own Shortcut.
-
-Known behaviour, not a bug: the first time-of-day automation after a reboot
-runs 1–5 minutes late — iOS defers the trigger until the device is next active.
-
-**Build info — use this to verify you have the latest file:**
-
-- Commit: `1aa78f7f6b48ec085d9b0694d146922e86a4ce12`
-- Built (UTC): 2026-12-05T10:38:48Z
-- ToneZero: 10382929 bytes, SHA-256 `9197758a7f3444c7bfea54b10419fc3880313c35b779e391bd319aea2e3fdf10`
-
-## v2.1.3
-
-Unsigned IPA. Sideload with your own certificate.
-
-2.1.3 fixes one wrong status indicator on the home screen.
-
-- **The "locked-screen silence ready" line no longer shows green when it would
-  refuse.** It used to look only at the silence cache. The background write
-  also needs a usable original backup, so deleting the backup in Files left a
-  valid cache, a green indicator and a Shortcut that failed with "no usable
-  original backup". The indicator now requires both conditions, and says
-  "no usable original backup" when the cache is fine but the backup is not.
-  Network state is deliberately not part of this line: the locked-screen
-  Shortcut raises LocalDevVPN before the action runs.
-
-Nothing else changed. The silence path is still one write from the per-device
-cache, about four seconds, in the background. No Siri phrases are registered;
-use your own Shortcut.
-
-Known behaviour, not a bug: the first time-of-day automation after a reboot
-runs 1–5 minutes late — iOS defers the trigger until the device is next active.

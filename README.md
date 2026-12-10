@@ -2,7 +2,7 @@
 
 > English | [简体中文](README_zh-CN.md)
 
-ToneZero silences the spoken disclosure played at the start and end of iPhone/iPad call recordings — "This call will be recorded" on English devices, "此通话将被录音" on Chinese ones, heard by both sides of the call — tap once, or let a Shortcut do it on a schedule, when charging, when locked, or by voice. Unlike tools that ship one fixed silence file, ToneZero generates silence from the device's own original tone, matching container, sample rate, channels and duration. iOS can restore the disclosure after a system or language change; a Shortcut puts the silence back automatically. The timer-like "du du du" and the short "dang" at the start, and the recurring timer tone in long calls, live outside the files ToneZero can change and remain audible.
+ToneZero silences the spoken disclosure played at the start and end of iPhone/iPad call recordings — "This call will be recorded" on English devices, "此通话将被录音" on Chinese ones, heard by both sides of the call — tap once, or let a Shortcut do it on a schedule, when charging, when locked, or by voice. Unlike tools that ship one fixed silence file, ToneZero generates silence from the device's own original tone, matching container, sample rate and channels; by default each tone is regenerated at exactly its own original length, and Settings offers two experimental shorter choices for an earlier recording start. iOS can restore the disclosure after a system or language change; a Shortcut puts the silence back automatically. The timer-like "du du du" and the short "dang" at the start, and the recurring timer tone in long calls, live outside the files ToneZero can change and remain audible.
 
 > **Status** — pairing, silence and working call recording have all held at once on a device. Download the unsigned IPA from [Releases](https://github.com/GeekinGH/ToneZero/releases), or add the [source](#install) to your signing tool for updates.
 
@@ -16,7 +16,7 @@ ToneZero silences the spoken disclosure played at the start and end of iPhone/iP
 
 ## Features
 
-- **Dynamic, same-spec silence**: reads the device's originals and prefers a silent file in the same format; when that is impossible, one that matches container, sample rate, channels and duration. The normal write path never uses a one-size-fits-all file.
+- **Dynamic, same-spec silence**: reads the device's originals and prefers a silent file in the same format; when that is impossible, one that matches container, sample rate and channels. By default each tone is regenerated at exactly its own original length — aligned to the codec's packet grid, with the encoder's priming packet compensated — so nothing is stretched or shortened even though the three tones differ. **Settings › Silence customisation** adds two shorter experimental choices for an earlier recording start: the generator's floor (about 0.04 s) and the fixed bundled files (m4a 0.01 s, each caf 0.02 s), which bypass the generator to go below 0.04 s but do not follow a format change.
 - **The originals always have a way back**: the silent file is generated to the original's spec, so call recording keeps working. A backup is optional: with one, restore is a tap; without one, a single system language change makes iOS rebuild the originals.
 - **Checked by waveform**: check decodes the files and measures the peak, so silence written by another tool — or before a reinstall — is recognised too.
 - **Optional backup and restore**: originals can be copied into the app's Documents folder and written back in one tap. Nothing is blocked when no copy exists.
@@ -139,7 +139,7 @@ Back in ToneZero, "Airlift ready" means pairing and tunnel are both up.
 
 ![Airlift ready](docs/screenshots/10-airlift-ready.webp)
 
-**Step 4: Write the silence.** ToneZero reads the originals, detects format and duration, generates same-spec silence, verifies it is actually silent, then writes. The steps show "reading the original tones", "writing silence to the device", "verifying the result".
+**Step 4: Write the silence.** ToneZero reads the originals, detects their format, generates matching silence, verifies it is actually silent, then writes. The steps show "reading the original tones", "writing silence to the device", "verifying the result". The silence matches the originals by default. **Settings › Silence customisation** offers three choices rather than a slider: **Original length** (each tone regenerated at exactly its own original length, whatever this device ships with — the stock behaviour), **Generated minimum** (0.02 s of input becomes about 0.04 s, two encoder packets — the generator's floor) and **Bundled minimum** (the three fixed files shipped in the app: m4a 0.01 s, each caf 0.02 s, below the generator's floor). iOS starts recording only after the announcement finishes, so the two shorter choices start the recording sooner. Only original length has been confirmed on other devices, so the other two are marked experimental; if a recording fails, choose original length again.
 
 ![Writing silence](docs/screenshots/11-silence-step.webp)
 
@@ -197,16 +197,18 @@ The status line is a **record**, not a live reading. ToneZero is not a backgroun
 - **Restore** writes the backed-up originals back. With no backup it says the originals are already in place — a system language change (Settings › General › Language & Region) also makes iOS rebuild them.
 - **Change log** is just a list. A missing entry means it was not observed, not that it did not happen.
 
-### Backup and cache
+### Settings
 
-From the gear on the home screen, open Settings, then **Backup & Cache**. The page lists four things:
+Settings is ordered by kind of data: the connection that makes writes possible, the originals ToneZero copied, the guided setup, the one experimental control, then diagnostics and the licence.
 
-1. **Original tone backups** — the three originals with size, duration, peak (a healthy original has sound, e.g. −3.5 dB) and backup time. Tap to preview. This page is read-only.
-2. **The pairing file** — `aircard_pairing.plist`. Airlift uses it to reach the system volume, so a spare copy matters: lose it and you must pair again before writing. "Share pairing file" saves a copy outside.
-3. **Actions** — "Read system tones" refreshes the device state (needs Wi-Fi, LocalDevVPN and the pairing file; a few seconds); "Export backup as ZIP" packs the three originals.
-4. **The silence cache** — the silent bytes a locked-screen run writes, with its state, file count, build time and real path, and a one-tap clear. It sits in Application Support rather than in the backup folder: it is rebuilt data, not a copy of the originals.
+- **Airlift** — pair again, import a different pairing record, share the current one, or set the loopback address. The pairing file is shared from that screen: it is the one record whose loss means pairing again.
+- **Original Tone Backup** — the three originals with size, duration, peak (a healthy one has sound, e.g. −3.5 dB) and backup time; tap a row to preview. "Read system tones" reads what is installed now (needs Wi-Fi, LocalDevVPN and a pairing file); "Export backup as ZIP" packs the originals plus the pairing file. "Browse backup folder" opens the same folder inside the app.
+- **Silence customisation · experimental** — three choices, no slider. **Original length** is the default and the untouched behaviour: each tone is regenerated at exactly its own original length, so nothing is shortened and nothing is stretched, even though the three originals differ. **Generated minimum** writes about 0.04 s (two encoder packets) and **Bundled minimum** writes the fixed 0.01 / 0.02 s files. A slider existed in beta builds only, to find out how short a given phone would accept; as a shipping control it was ambiguous, because one number covered three tones of different lengths and said nothing about what it did to each of them. Only original length has been confirmed on other devices; the page marks the other two experimental.
+- **Quick mode** — the bytes a locked-screen Shortcut writes, their state, the folder, and a clear that asks first. Choosing a different length or mode rebuilds them on the device straight away — no read, no tunnel — so quick mode and every Shortcut keep working. If a rebuild fails, the next unlocked run redoes it from the originals.
 
-![Backup and cache](docs/screenshots/15-backup-files.webp)
+Generated files are compacted before they are written. AVFoundation reserves a `free` block for a file that might grow, which made a 0.02 s silence look like 33 KB when only 49 bytes were audio; dropping the padding (a CAF chunk, or an m4a box with its chunk offsets corrected) brings a tone down to a few hundred bytes. The compacted bytes are decoded again before they are kept, and the padded ones are used if anything does not verify.
+
+![Backup and pairing](docs/screenshots/15-backup-files.webp)
 
 > The folder's real path is printed on the page itself — `/var/mobile/Containers/Data/Application/<UUID>/Documents/ToneZeroBackups` — with a "Copy path" button. The same path is correct for a system install and for a LiveContainer guest, so there is no need to guess which layer the Files app shows. Uninstalling or reinstalling deletes the backup with the app, so export a ZIP to keep a copy elsewhere.
 
@@ -334,18 +336,18 @@ Three limits, up front:
 | The app says this iOS release cannot be used | From 27.2 beta 3 Apple closed the channel; ToneZero refuses every operation and leaves the files alone. To get the originals back, change the system language once. |
 | Silence fails, saying a tone could not be read | Silence must match the original's exact spec, so it will not write blind. Change the system language once and retry. |
 | Silence reports success without verifying | A locked run and a cached manual run only write; they can only report "written". Tap **Check** with the screen unlocked to confirm. |
-| The locked run says the cache is unusable | Unlock, open the app, silence once to rebuild it. The home line says whether it was never built or was invalidated by an update. |
+| The locked run says the cache is unusable | Open Settings once — the copy is re-lengthened there — or unlock the app and silence once to rebuild it from the originals. The home line says whether it was never built or was invalidated by an update. |
 | An automation ran minutes late | The first one after a restart does that; iOS defers the trigger until the device is active. Set it a few minutes early, or add a second time. |
 | A locked automation fails with `The request to open … failed` | That is **check** or **restore**, or step 1 uses "Open App" instead of Enable, or **Show When Run** is on. Keep only the action that runs in the background. |
 | The spoken disclosure came back after a restart | Expected. Silence once; the cache still works, about 4 s. |
 | Where is the backup? Files cannot find it | In the Files app under **On My iPhone › ToneZero › ToneZeroBackups**; inside LiveContainer it is **LiveContainer › Data › Application › <container UUID> › ToneZeroBackups**. Exporting a ZIP is still the safest copy. |
-| What to do before uninstalling | Export the ZIP from **Backup & Cache** — it holds the originals and the pairing file. Uninstalling deletes both. |
-| No backup folder inside the container either | Open **Backup & Cache**: the real path is printed there with a "Copy path" button. In the Files app it is **LiveContainer › Data › Application › <container UUID> › ToneZeroBackups**; the UUID differs per device. |
+| What to do before uninstalling | Export the ZIP from **Original Tone Backup** — it holds the originals and the pairing file. Uninstalling deletes both. |
+| No backup folder inside the container either | Open **Original Tone Backup**: the real path is printed there with a "Copy path" button. In the Files app it is **LiveContainer › Data › Application › <container UUID> › ToneZeroBackups**; the UUID differs per device. |
 | The periodic tone still plays during a long recording | It sits on a read-only volume. Keep recordings under four minutes. |
 
 ## Common questions
 
-**Does it affect recording?** No. The silent file is generated with the original's codec, sample rate, channels and duration, so it is the same length; recording does not depend on what those two files contain.
+**Does it affect recording?** No. The silent file is generated with the original's codec, sample rate and channels; recording does not depend on what those two files contain. By default each tone is exactly as long as its own original (priming-compensated); the two shorter experimental choices start the recording earlier.
 
 **Can the other party tell?** They no longer hear the spoken "this call is being recorded" disclosure, so they are not told by voice that the call is being recorded. The timer-like "du du du" and the short "dang" at the start (and the recurring timer tone in long calls) are unaffected and may still be audible, so the recording is not completely silent. Removing the spoken notice is both the feature and the legal risk — see [the first three points](#first-run-five-minutes).
 

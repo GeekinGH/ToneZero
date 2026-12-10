@@ -66,6 +66,16 @@ struct ToneZeroAirliftSetupView: View {
                         dismiss()
                     }
                 }
+                // A second copy of the share action, next to the pairing that
+                // reads the file. The visible row lives in Settings › Airlift;
+                // this is the shortcut for someone already on this screen.
+                ToolbarItem(placement: .confirmationAction) {
+                    if let url = pairingFileURL {
+                        ShareLink(item: url) {
+                            Label("Share pairing file", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
             }
             .sheet(isPresented: $isImportingPairingFile) {
                 PairingFilePickerView { urls in
@@ -84,9 +94,19 @@ struct ToneZeroAirliftSetupView: View {
                 Button("Cancel", role: .cancel) { pendingAction = nil }
                 Button("Continue", role: .destructive) { performPendingAction() }
             } message: {
-                Text("Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (Settings › Backup & Cache).")
+                Text("Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen).")
             }
         }
+    }
+
+    /// The pairing record, when it exists and is non-empty. Non-empty matters:
+    /// an empty record cannot dial, and offering to share it would suggest it
+    /// is worth keeping.
+    private var pairingFileURL: URL? {
+        let path = PairingController.pairingFilePath()
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
+        guard size > 0 else { return nil }
+        return URL(fileURLWithPath: path)
     }
 
     /// Identifies which action was waiting for the overwrite confirmation.

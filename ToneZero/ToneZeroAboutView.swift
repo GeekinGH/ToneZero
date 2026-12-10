@@ -6,6 +6,7 @@ struct ToneZeroAboutView: View {
     @State private var showingAdvanced = false
     @State private var showingAirliftSetup = false
     @State private var showingBackupFiles = false
+    @State private var browsingFolder: ToneZeroFileBrowserView.Folder?
     @State private var showingOnboarding = false
     @State private var showingLog = false
     /// ShareLink takes its item when the view is built, so the file has to be
@@ -17,6 +18,25 @@ struct ToneZeroAboutView: View {
     @State private var logCleared = false
     @State private var diskLogging = ToneZeroLog.shared.diskLoggingEnabled
     @State private var sourceCopied = false
+    /// Local mirror of the selected length; SwiftUI needs a binding-free state
+    /// to redraw the checkmark without re-reading defaults on every render.
+    @State private var selectedMode = SilenceDuration.mode
+    /// The pairing file, when it exists: the share row is built from this, and
+    /// ShareLink takes its item at build time, so it has to be state.
+    @State private var pairingFileURL: URL?
+    @State private var pairingFileSize: String?
+    /// Snapshot of the locked-screen copy. Refreshed when the sheet opens and
+    /// after any change that rebuilds it, so the row never shows a state the
+    /// bytes are no longer in.
+    @State private var cacheSummary: SilenceCacheSummary = .missing
+    /// Destructive actions here ask first. The cache is one tap from the
+    /// screen's own description of it, and clearing it until the next unlocked
+    /// run is the difference between a Shortcut working and refusing.
+    @State private var confirmingForget = false
+
+    /// The service owns the cache: these are its bytes, and a change made here
+    /// has to reach the same state the home screen reads.
+    private var service: CallRecordingToneService { .shared }
 
     private let repositoryURL = "https://github.com/GeekinGH/ToneZero"
     private let sourceURL = "https://raw.githubusercontent.com/GeekinGH/ToneZero/main/altstore-source.json"
@@ -34,12 +54,11 @@ struct ToneZeroAboutView: View {
     private enum Revision {
         static let firstChange = "2026-11-28"
 
-        static var current: String {
-            let info = Bundle.main.infoDictionary
-            let version = info?["CFBundleShortVersionString"] as? String ?? "—"
-            let build = info?["CFBundleVersion"] as? String ?? "—"
-            return "\(version) (\(build))"
-        }
+        /// Read from the bundle, including the beta label a local test build
+        /// carries in its Info.plist. That is how a beta is recognisable on the
+        /// phone: no editing of this constant, and no way for a release to show
+        /// a label it does not have.
+        static var current: String { BuildChannel.displayVersion }
     }
 
     /// Green inside the verified range, red where the channel is closed, orange
@@ -52,34 +71,151 @@ struct ToneZeroAboutView: View {
         }
     }
 
+    /// One phrase for the locked-screen copy, the same words the home screen's
+    /// line uses so the two never describe the same bytes differently.
+    private var cacheStateText: String {
+        switch cacheSummary {
+        case .ready(let files, let createdAt):
+            return String(
+                format: String(localized: "Ready · %1$d files · cached %2$@"),
+                files, ToneZeroStamp.short(createdAt)
+            )
+        case .missing:
+            return String(localized: "Not built yet")
+        case .stale(let reason):
+            return String(format: String(localized: "Unusable · %@"), reason)
+        }
+    }
+
+    private var cacheStateColor: Color {
+        switch cacheSummary {
+        case .ready: return .green
+        case .missing: return .secondary
+        case .stale: return .orange
+        }
+    }
+
+    /// Title, subtitle and the metres each choice is worth. Returned as
+    /// localized strings rather than built from a format with a number in it,
+    /// so the three rows read like three choices and not like a deleted slider.
+    private func title(for mode: SilenceMode) -> String {
+        switch mode {
+        case .original:
+            return String(localized: "Original length")
+        case .generated:
+            return String(localized: "Generated minimum · about 0.04 s")
+        case .bundled:
+            return String(localized: "Bundled minimum · 0.01–0.02 s")
+        }
+    }
+
+    /// The one line under each title. `original` names no number on purpose:
+    /// the three lengths are whatever this device ships with — English tones
+    /// run about 1.8 s, Chinese ones about 1.3 s — so a figure printed here
+    /// would be wrong on another device and misleading on three tones at once.
+    private func detail(for mode: SilenceMode) -> String {
+        switch mode {
+        case .original:
+            return String(localized: "Each tone at its own original length. The only combination confirmed on other devices.")
+        case .generated:
+            return String(localized: "The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices.")
+        case .bundled:
+            return String(localized: "Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS.")
+        }
+    }
+
+    /// Applies a choice and brings the locked-screen copy with it. Local work
+    /// only: the copy is regenerated from the cached bytes, so no read and no
+    /// tunnel are needed and a Shortcut keeps working straight away.
+    private func select(_ mode: SilenceMode) {
+        guard mode != selectedMode else { return }
+        selectedMode = mode
+        SilenceDuration.mode = mode
+        cacheSummary = service.followSilenceSettings()
+    }
+
+    /// Reads the pairing file's presence and size for the share row. A missing
+    /// or empty file is not offered: sharing a zero-byte plist would look like
+    /// a usable backup and restore nothing.
+    private func refreshPairingFile() {
+        let url = URL(fileURLWithPath: PairingController.pairingFilePath())
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let bytes = attributes[.size] as? Int, bytes > 0 else {
+            pairingFileURL = nil
+            pairingFileSize = nil
+            return
+        }
+        pairingFileURL = url
+        pairingFileSize = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                // Ordered by what a user comes here for: the two things that
-                // need doing, then the one-time setup, then transport, then
-                // diagnostics, then the legal text nobody reads twice. The
-                // "Introduction" section that used to sit on top repeated what
-                // the home screen and the setup wizard already say, so it is
-                // gone; the part of it that was actually useful — which system
-                // this is and whether it can work — became its own section.
-                Section("Pairing & Files") {
+                // Ordered by what the data is, not by what changed most
+                // recently: the connection and the pairing that feeds it, the
+                // originals ToneZero backed up, the guided setup, then the
+                // experimental silence control, then diagnostics and legal
+                // text. Silence sits in the middle rather than on top on
+                // purpose — it is a test-grade optimisation, not the reason
+                // anyone opens Settings — and the one consequence of moving it
+                // (the copy a locked-screen run writes) sits right below it.
+                Section {
                     Button {
                         showingAirliftSetup = true
                     } label: {
                         Label("Airlift Setup", systemImage: "link.badge.plus")
                     }
-                    Text("Check the loopback connection, pair again, or import a different pairing file at any time.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Button {
+                        showingAdvanced = true
+                    } label: {
+                        Label("Loopback Settings", systemImage: "network")
+                    }
+                    // The pairing file is shared right here rather than inside
+                    // the setup sheet: it is the one record whose loss means
+                    // pairing again, and a toolbar icon on a sheet was too easy
+                    // to miss. A row with its size reads as data, not a command.
+                    if let pairingFileURL {
+                        ShareLink(item: pairingFileURL) {
+                            HStack {
+                                Label("Share pairing file", systemImage: "square.and.arrow.up")
+                                Spacer(minLength: 8)
+                                Text(verbatim: pairingFileSize ?? "")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Text("The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("No pairing file yet. Run Airlift Setup first; the share row appears once the record exists.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Airlift")
+                }
 
+                Section {
                     Button {
                         showingBackupFiles = true
                     } label: {
-                        Label("Backup & Cache", systemImage: "externaldrive")
+                        Label("Original Tone Backup", systemImage: "externaldrive")
                     }
-                    Text("Inspect the original-tone backup and the pairing file, play a copy to hear it, read the tones installed on the device now, clear the silence cache, or export everything as a ZIP.")
+                    Text("Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    Button {
+                        browsingFolder = .backup
+                    } label: {
+                        Label("Browse backup folder", systemImage: "folder")
+                    }
+                    Text("Open the backup folder directly inside ToneZero, without a third-party file tool.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Original Tone Backup")
                 }
 
                 Section("Setup") {
@@ -92,16 +228,90 @@ struct ToneZeroAboutView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-
-                Section("Loopback Settings") {
-                    Button {
-                        showingAdvanced = true
-                    } label: {
-                        Label("Loopback Settings", systemImage: "network")
+                Section {
+                    // Three choices, not a slider. A slider was useful while
+                    // finding out how short a phone would accept, but it made
+                    // the one choice that matters ambiguous: with originals of
+                    // 1.80 / 1.46 / 1.78 s, "1.79 s" reads as almost the
+                    // longest while doing something different to each tone.
+                    ForEach(SilenceMode.allCases) { mode in
+                        Button {
+                            select(mode)
+                        } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(title(for: mode))
+                                        .foregroundStyle(.primary)
+                                    Text(detail(for: mode))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 8)
+                                if selectedMode == mode {
+                                    Image(systemName: "checkmark")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
+                        }
+                        // The row is the control: a plain style keeps the
+                        // subtitle readable instead of tinting all of it blue.
+                        .buttonStyle(.plain)
                     }
-                    Text("Set a custom device IP for the loopback connection, and inspect the live network interfaces.")
+                    if selectedMode != .original {
+                        Label("Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                } header: {
+                    Text("Silence customisation · experimental")
+                } footer: {
+                    Text("Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                }
+
+                Section {
+                    // The same lock the home card shows, for the same reason:
+                    // this is the one line that answers "will a Shortcut fired
+                    // while the phone is in my pocket actually work".
+                    Label {
+                        Text(verbatim: cacheStateText)
+                            .foregroundStyle(cacheStateColor)
+                    } icon: {
+                        Image(systemName: cacheSummary.isReady ? "lock.open.fill" : "lock.fill")
+                    }
+                    .font(.footnote)
+                    Button {
+                        browsingFolder = .cache
+                    } label: {
+                        Label("Browse silence cache folder", systemImage: "folder.badge.gearshape")
+                    }
+                    Button("Forget cached silence", role: .destructive) {
+                        confirmingForget = true
+                    }
+                    .disabled(cacheSummary == .missing)
+                    // An alert rather than a confirmation dialog: on a phone the
+                    // dialog can present as a popover that drops its Cancel
+                    // button, which left a destructive action one tap away with
+                    // no way out. An alert always shows both buttons.
+                    .alert(
+                        "Forget the cached silence?",
+                        isPresented: $confirmingForget
+                    ) {
+                        Button("Forget", role: .destructive) {
+                            service.forgetSilenceCache()
+                            cacheSummary = .missing
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device.")
+                    }
+                } header: {
+                    Text("Quick mode")
+                } footer: {
+                    Text("The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals.")
+                        .font(.footnote)
                 }
 
                 Section("Runtime Log") {
@@ -163,6 +373,16 @@ struct ToneZeroAboutView: View {
                 // credited, then where updates come from.
                 Section("About & License") {
                     LabeledContent("Version", value: Revision.current)
+                    // A test build says so here rather than only in the log, so
+                    // what is installed on the phone is never in doubt.
+                    if let beta = BuildChannel.betaLabel {
+                        Label(
+                            String(format: String(localized: "Local test build (%@) — not a published release. Behaviour may still change before it ships."), beta),
+                            systemImage: "hammer.fill"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                    }
                     // The dates are arguments, never part of the key. A key that
                     // changes with every release stops matching the translation
                     // and SwiftUI falls back to showing the English literal —
@@ -232,7 +452,21 @@ struct ToneZeroAboutView: View {
                     }
                 }
             }
-            .onAppear { exportedLogURL = ToneZeroLog.shared.exportFile() }
+            .onAppear {
+                exportedLogURL = ToneZeroLog.shared.exportFile()
+                selectedMode = SilenceDuration.mode
+                refreshPairingFile()
+                // Opening Settings is also the moment to bring the cached copy
+                // in line: the choice may have changed in a previous visit, and
+                // a rebuild here means the row below is truthful and a Shortcut
+                // works before the user tries one.
+                cacheSummary = service.followSilenceSettings()
+            }
+            // A sheet does not make the parent reappear, so the share row would
+            // keep saying "no pairing file yet" after a successful pairing.
+            .onChange(of: showingAirliftSetup) { _, showing in
+                if !showing { refreshPairingFile() }
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -250,6 +484,9 @@ struct ToneZeroAboutView: View {
             }
             .sheet(isPresented: $showingBackupFiles) {
                 ToneZeroBackupView()
+            }
+            .sheet(item: $browsingFolder) { folder in
+                ToneZeroFileBrowserView(folder: folder)
             }
             .sheet(isPresented: $showingOnboarding) {
                 ToneZeroOnboardingView()

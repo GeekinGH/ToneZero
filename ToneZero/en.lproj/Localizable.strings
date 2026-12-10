@@ -72,7 +72,6 @@
 "Airlift requires an active Wi-Fi connection. LocalDevVPN does not work over cellular." = "Airlift requires an active Wi-Fi connection. LocalDevVPN does not work over cellular.";
 "Connect this iPhone to a Wi-Fi network to continue. ToneZero will continue automatically once Wi-Fi is available." = "Connect this iPhone to a Wi-Fi network to continue. ToneZero will continue automatically once Wi-Fi is available.";
 "Import pairing file" = "Import pairing file";
-"Set a custom device IP for the loopback connection, and inspect the live network interfaces." = "Set a custom device IP for the loopback connection, and inspect the live network interfaces.";
 "Custom Device IP" = "Custom Device IP";
 "The loopback connection dials this address. Leave it blank to use the built-in default (%@). Set it only if your LocalDevVPN uses a different device IP." = "The loopback connection dials this address. Leave it blank to use the built-in default (%@). Set it only if your LocalDevVPN uses a different device IP.";
 "Save" = "Save";
@@ -106,8 +105,6 @@
 "The silence was written, but the result could not be verified automatically. Use \"Check tone status\" to confirm." = "The silence was written, but the result could not be verified automatically. Use \"Check tone status\" to confirm.";
 
 /* Pairing entry point and overwrite warning */
-"Pairing & Files" = "Pairing & Files";
-"Check the loopback connection, pair again, or import a different pairing file at any time." = "Check the loopback connection, pair again, or import a different pairing file at any time.";
 "Replace the pairing file?" = "Replace the pairing file?";
 "Continue" = "Continue";
 
@@ -116,8 +113,6 @@
 "No original tone backup found on this device." = "No original tone backup found on this device.";
 "Export backup as ZIP" = "Export backup as ZIP";
 "Backup Folder" = "Backup Folder";
-"Pairing File" = "Pairing File";
-"Airlift uses this file to reach the system volume. Keep a copy: without it, reading or changing the tones needs a new pairing." = "Airlift uses this file to reach the system volume. Keep a copy: without it, reading or changing the tones needs a new pairing.";
 "Share pairing file" = "Share pairing file";
 "Missing" = "Missing";
 "Backup archive ready." = "Backup archive ready.";
@@ -355,25 +350,51 @@
 "Locked-screen silence ready · cached %1$@ · %2$d files" = "Locked-screen silence ready · cached %1$@ · %2$d files";
 "Locked-screen silence not ready · tap Silence once with the screen unlocked" = "Locked-screen silence not ready · tap Silence once with the screen unlocked";
 "Locked-screen silence not ready · %@" = "Locked-screen silence not ready · %@";
-"Silence Cache" = "Silence Cache";
-"State" = "State";
 "Files" = "Files";
-"Cached" = "Cached";
 "Not built yet" = "Not built yet";
 "Ready · %d files" = "Ready · %d files";
 "Unusable · %@" = "Unusable · %@";
-"Forget Cached Silence" = "Forget Cached Silence";
-"Silence cache forgotten" = "Silence cache forgotten";
 "The next run reads the tones again and rebuilds the cache. Until then a locked-screen run has nothing to write and will refuse." = "The next run reads the tones again and rebuilds the cache. Until then a locked-screen run has nothing to write and will refuse.";
-"Backup & Cache" = "Backup & Cache";
+"Quick mode" = "Quick mode";
+"Ready · %1$d files · cached %2$@" = "Ready · %1$d files · cached %2$@";
+"Forget cached silence" = "Forget cached silence";
+"Open the backup folder directly inside ToneZero, without a third-party file tool." = "Open the backup folder directly inside ToneZero, without a third-party file tool.";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals." = "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals.";
+"Local test build (%@) — not a published release. Behaviour may still change before it ships." = "Local test build (%@) — not a published release. Behaviour may still change before it ships.";
 "Copy path" = "Copy path";
 "Path copied" = "Path copied";
 "Show all %d interfaces" = "Show all %d interfaces";
 "Cellular" = "Cellular";
 "Tunnel · in use" = "Tunnel · in use";
 "Written by ToneZero itself. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "Written by ToneZero itself. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere.";
-"The bytes that made this device silent, kept so a locked-screen run can write them in one step instead of reading all three tones back. It sits in Application Support rather than in the backup folder: it is rebuilt data, not a copy of the originals. After clearing, the next run reads the tones again — until then a locked-screen run has nothing to write and will refuse." = "The bytes that made this device silent, kept so a locked-screen run can write them in one step instead of reading all three tones back. It sits in Application Support rather than in the backup folder: it is rebuilt data, not a copy of the originals. After clearing, the next run reads the tones again — until then a locked-screen run has nothing to write and will refuse.";
-"Inspect the original-tone backup and the pairing file, play a copy to hear it, read the tones installed on the device now, clear the silence cache, or export everything as a ZIP." = "Inspect the original-tone backup and the pairing file, play a copy to hear it, read the tones installed on the device now, clear the silence cache, or export everything as a ZIP.";
 "Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes — and say nothing about whether ToneZero can reach the device, so they stay folded away." = "Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes — and say nothing about whether ToneZero can reach the device, so they stay folded away.";
-"Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (Settings › Backup & Cache)." = "Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (Settings › Backup & Cache).";
 "Locked-screen silence not ready · no usable original backup" = "Locked-screen silence not ready · no usable original backup";
+"The recording tones were silenced at the new length." = "The recording tones were silenced at the new length.";
+"Backup folder" = "Backup folder";
+"Silence cache folder" = "Silence cache folder";
+"The silence cache has not been built yet." = "The silence cache has not been built yet.";
+"Browse backup folder" = "Browse backup folder";
+"Browse silence cache folder" = "Browse silence cache folder";
+"Folder path" = "Folder path";
+"This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one." = "This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one.";
+"Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them." = "Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them.";
+
+"Airlift" = "Airlift";
+"Silence customisation · experimental" = "Silence customisation · experimental";
+"Original length" = "Original length";
+"Forget the cached silence?" = "Forget the cached silence?";
+"Forget" = "Forget";
+"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device.";
+"Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again.";
+"Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP.";
+"Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen)." = "Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen).";
+"Generated minimum · about 0.04 s" = "Generated minimum · about 0.04 s";
+"Bundled minimum · 0.01–0.02 s" = "Bundled minimum · 0.01–0.02 s";
+"Each tone at its own original length. The only combination confirmed on other devices." = "Each tone at its own original length. The only combination confirmed on other devices.";
+"The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices." = "The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices.";
+"Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS." = "Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS.";
+"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length.";
+"Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away." = "Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away.";
+"The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed.";
+"No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists.";
+"the silence setting changed" = "the silence setting changed";

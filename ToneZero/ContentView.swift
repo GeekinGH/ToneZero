@@ -19,9 +19,9 @@ struct ToneZeroApp: App {
         // One line that identifies the build and the silence cache in an
         // exported log. A background run's outcome depends on both, and a log
         // without them cannot be diagnosed after the fact.
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        ToneZeroLog.shared.append("app: \(version) (\(build)) \(BuildChannel.name), \(SilenceCache.describe())")
+        ToneZeroLog.shared.append(
+            "app: \(BuildChannel.logLabel), \(SilenceCache.describe())"
+        )
     }
 
     var body: some Scene {

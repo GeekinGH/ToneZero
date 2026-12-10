@@ -1,26 +1,27 @@
 import SwiftUI
 import UIKit
 
-/// Lists what ToneZero keeps on the device: the original-tone backup, the
-/// pairing file, and the silence cache a locked-screen run writes from.
+/// Lists the original-tone backup: the three files ToneZero copies off the
+/// device before it replaces them.
 ///
-/// Both live in the app sandbox, so deleting or reinstalling ToneZero destroys
-/// them. Losing the pairing file requires pairing again; losing the tone backup
-/// only means restoring takes a system language change instead of one tap.
-/// This screen exists so that data can be taken out first.
+/// The copy lives in the app sandbox, so deleting or reinstalling ToneZero
+/// destroys it; losing it only means restoring the originals takes a system
+/// language change instead of one tap. This screen exists so the backup can be
+/// taken out first — played, read back, or exported as a ZIP (which also
+/// carries the pairing file, so one archive can restore everything).
+///
+/// The pairing file itself is listed in the Airlift section of Settings, next
+/// to the pairing that uses it, and the silence cache sits in the silence
+/// section: all three are different kinds of data and reading them in one list
+/// made them look interchangeable.
 struct ToneZeroBackupView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var player = TonePreviewPlayer.shared
 
     @State private var entries: [BackupEntry] = []
-    @State private var pairing = StoredFile.missing
     @State private var shareItems: [Any] = []
     @State private var showingShare = false
     @State private var notice: String?
-    /// Snapshot taken when the sheet opens and after a clear, so the section
-    /// does not read the manifest on every redraw but still updates the moment
-    /// the cache changes.
-    @State private var cacheSummary: SilenceCacheSummary = .missing
     @State private var errorTitle = "Operation Failed"
     @State private var errorText: String?
 
@@ -144,44 +145,9 @@ struct ToneZeroBackupView: View {
                         .font(.footnote)
                 }
 
-                Section {
-                    LabeledContent("State", value: Self.describe(cacheSummary))
-                    if case .ready(let files, let createdAt) = cacheSummary {
-                        LabeledContent("Files", value: "\(files)")
-                        LabeledContent("Cached", value: ToneZeroStamp.short(createdAt))
-                    }
-                    // Shown verbatim, like the backup path: this is a location
-                    // to quote in a bug report and to look up in the Files app.
-                    Text(verbatim: SilenceCache.directoryPath)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                    Button("Forget Cached Silence", role: .destructive) {
-                        SilenceCache.clear()
-                        cacheSummary = SilenceCache.summary()
-                        notice = String(localized: "Silence cache forgotten")
-                    }
-                } header: {
-                    Text("Silence Cache")
-                } footer: {
-                    Text("The bytes that made this device silent, kept so a locked-screen run can write them in one step instead of reading all three tones back. It sits in Application Support rather than in the backup folder: it is rebuilt data, not a copy of the originals. After clearing, the next run reads the tones again — until then a locked-screen run has nothing to write and will refuse.")
-                        .font(.footnote)
-                }
-
-                Section {
-                    fileRow(pairing)
-                    Button {
-                        sharePairingFile()
-                    } label: {
-                        Label("Share pairing file", systemImage: "doc.on.doc")
-                    }
-                    .disabled(!pairing.exists)
-                } header: {
-                    Text("Pairing File")
-                } footer: {
-                    Text("Airlift uses this file to reach the system volume. Keep a copy: without it, reading or changing the tones needs a new pairing.")
-                        .font(.footnote)
-                }
+                // The pairing file is not listed here: it belongs with the
+                // pairing that uses it, in Settings › Airlift. The ZIP still
+                // carries a copy, so one archive restores everything.
 
                 // No Refresh button: the list reloads every time the sheet
                 // opens, and nothing inside this screen can change what it
@@ -189,7 +155,7 @@ struct ToneZeroBackupView: View {
                 // whose only possible outcome is "nothing happened" reads as
                 // broken, which is exactly how it was reported.
             }
-            .navigationTitle("Backup & Cache")
+            .navigationTitle("Original Tone Backup")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -216,26 +182,6 @@ struct ToneZeroBackupView: View {
     }
 
     /// Plain row for files that have no play control, such as the pairing file.
-    private func fileRow(_ entry: StoredFile) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                Image(systemName: entry.exists ? "doc.fill" : "doc")
-                    .foregroundStyle(entry.exists ? Color.accentColor : Color.secondary)
-                Text(verbatim: entry.displayName)
-                    .font(.subheadline.monospaced())
-                Spacer(minLength: 8)
-                Text(verbatim: entry.sizeText)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            if let date = entry.modified {
-                Text(verbatim: Self.dateFormatter.string(from: date))
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
-        }
-    }
-
     /// A backup row is also the play control: tapping it plays the copy, so the
     /// user can hear whether the original was English or Chinese, or whether the
     /// stored copy is already silent.
@@ -333,26 +279,7 @@ struct ToneZeroBackupView: View {
                 : nil
             return BackupEntry(file: file, loudness: loudness)
         }
-        pairing = StoredFile(
-            url: URL(fileURLWithPath: PairingController.pairingFilePath()),
-            displayName: "aircard_pairing.plist",
-            fm: fm
-        )
-        cacheSummary = SilenceCache.summary()
         notice = nil
-    }
-
-    /// One phrase for the cache state, shared by the row and the confirmation
-    /// after clearing so the two cannot drift apart.
-    private static func describe(_ summary: SilenceCacheSummary) -> String {
-        switch summary {
-        case .ready(let files, _):
-            return String(format: String(localized: "Ready · %d files"), files)
-        case .missing:
-            return String(localized: "Not built yet")
-        case .stale(let reason):
-            return String(format: String(localized: "Unusable · %@"), reason)
-        }
     }
 
     /// Reads the files currently installed on the device. Manual on purpose:
@@ -387,13 +314,6 @@ struct ToneZeroBackupView: View {
             errorTitle = String(localized: "Export Failed")
             errorText = error.localizedDescription
         }
-    }
-
-    private func sharePairingFile() {
-        let url = URL(fileURLWithPath: PairingController.pairingFilePath())
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        shareItems = [url]
-        showingShare = true
     }
 
     private static let dateFormatter: DateFormatter = {
