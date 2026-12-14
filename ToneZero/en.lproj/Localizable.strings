@@ -46,7 +46,7 @@
 "Telegram Channel" = "Telegram Channel";
 "Follow Channel" = "Follow Channel";
 "About ToneZero" = "About ToneZero";
-"iOS/iPadOS 18.0–27.2 beta 2" = "iOS/iPadOS 18.0–27.2 beta 2";
+"iOS/iPadOS 18.1–27.2 beta 2" = "iOS/iPadOS 18.1–27.2 beta 2";
 "Applying silence to call recording tones" = "Applying silence. Do not exit the app.";
 "Restoring original call recording tones" = "Restoring original tones. Do not exit the app.";
 "Runtime Log" = "Runtime Log";
@@ -255,9 +255,14 @@
 "License" = "License";
 "Credits" = "Credits";
 "Repository & Updates" = "Repository & Updates";
-"ToneZero is a modified version of AirBeep (GPL-3.0). Original work © the AirBeep authors; ToneZero modifications © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@." = "ToneZero is a modified version of AirBeep (GPL-3.0). Original work © the AirBeep authors; ToneZero modifications © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@.";
+"ToneZero is free software released under GPL-3.0. It incorporates the hotd0g disclosure-tone access shim (by way of Facet) and the AirCard / Airlift tunnel client; see Credits. © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@." = "ToneZero is free software released under GPL-3.0. It incorporates the hotd0g disclosure-tone access shim (by way of Facet) and the AirCard / Airlift tunnel client; see Credits. © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@.";
 "This program comes with ABSOLUTELY NO WARRANTY. It is free software distributed under the GNU General Public License v3.0, and you may redistribute it under the same licence." = "This program comes with ABSOLUTELY NO WARRANTY. It is free software distributed under the GNU General Public License v3.0, and you may redistribute it under the same licence.";
 "Read the GPL-3.0 licence" = "Read the GPL-3.0 licence";
+"The disclosure-tone access shim is Facet's implementation of hotd0g, both GPL-3.0. The full source and licence notices ship with the app." = "The disclosure-tone access shim is Facet's implementation of hotd0g, both GPL-3.0. The full source and licence notices ship with the app.";
+"hotd0g reference" = "hotd0g reference";
+"Facet reference" = "Facet reference";
+"The Airlift tunnel client is built from AirCard-iOS (MIT) through additive patches." = "The Airlift tunnel client is built from AirCard-iOS (MIT) through additive patches.";
+"AirCard-iOS reference" = "AirCard-iOS reference";
 "Dynamic, on-device silence generation draws on the approach from ios-calltone-silence: it reads this device's original tone and makes a matching silent one." = "Dynamic, on-device silence generation draws on the approach from ios-calltone-silence: it reads this device's original tone and makes a matching silent one.";
 "ios-calltone-silence reference" = "ios-calltone-silence reference";
 "GitHub repository" = "GitHub repository";
@@ -377,6 +382,7 @@
 "Browse silence cache folder" = "Browse silence cache folder";
 "Folder path" = "Folder path";
 "This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one." = "This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one.";
+"Siri phrases and Shortcuts are unavailable inside LiveContainer: a guest app never registers with iOS. Install with SideStore or AltStore to use them." = "Siri phrases and Shortcuts are unavailable inside LiveContainer: a guest app never registers with iOS. Install with SideStore or AltStore to use them.";
 "Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them." = "Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them.";
 
 "Airlift" = "Airlift";
@@ -398,3 +404,39 @@
 "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed.";
 "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists.";
 "the silence setting changed" = "the silence setting changed";
+"Direct channel" = "Direct channel";
+"Paired channel" = "Paired channel";
+"Channel not set up" = "Channel not set up";
+"Detected once at setup · writes tones in place" = "Detected once at setup · writes tones in place";
+"Detected once at setup · pairing + tunnel" = "Detected once at setup · pairing + tunnel";
+"Run setup to detect a channel" = "Run setup to detect a channel";
+"Set up a channel" = "Set up a channel";
+"Re-detect channel" = "Re-detect channel";
+"The remembered channel is unavailable. Re-detect to choose a channel again." = "The remembered channel is unavailable. Re-detect to choose a channel again.";
+"The app signature does not match what the direct channel needs. Re-detect to try the paired channel." = "The app signature does not match what the direct channel needs. Re-detect to try the paired channel.";
+"The paired channel needs a pairing file. Run setup to import one." = "The paired channel needs a pairing file. Run setup to import one.";
+"The paired channel needs the loopback tunnel. Enable it and re-detect." = "The paired channel needs the loopback tunnel. Enable it and re-detect.";
+"The operation could not be completed. Re-detect the channel and try again." = "The operation could not be completed. Re-detect the channel and try again.";
+
+"Detect a direct channel" = "Detect a direct channel";
+"ToneZero tests once whether it can reach the tone files directly. If it works, that route is remembered and the rest of the setup is skipped — no pairing needed. Nothing is probed again on later runs." = "ToneZero tests once whether it can reach the tone files directly. If it works, that route is remembered and the rest of the setup is skipped — no pairing needed. Nothing is probed again on later runs.";
+"Testing the direct channel…" = "Testing the direct channel…";
+"Test direct channel" = "Test direct channel";
+"Test again" = "Test again";
+"Direct channel works. This route is now saved." = "Direct channel works. This route is now saved.";
+"Paired channel selected." = "Paired channel selected.";
+"Direct channel unavailable. You can set up the paired channel next." = "Direct channel unavailable. You can set up the paired channel next.";
+"No channel is available on this iOS release." = "No channel is available on this iOS release.";
+
+"Locking" = "Locking";
+"Lock tone files" = "Lock tone files";
+"Current state" = "Current state";
+"Not locked" = "Not locked";
+"Locked: %@" = "Locked: %@";
+"Unlock now" = "Unlock now";
+"Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write." = "Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write.";
+"The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks." = "The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks.";
+"Unlock before uninstalling" = "Unlock before uninstalling";
+"Enable locking" = "Enable locking";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change.";
+"Files unlocked" = "Files unlocked";

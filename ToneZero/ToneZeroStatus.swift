@@ -1,6 +1,7 @@
 import Combine
 import Darwin
 import Foundation
+import ToneUseCases
 
 /// What ToneZero last *knows* about the device's tone state.
 ///
@@ -51,6 +52,21 @@ enum ToneZeroDisplayState: Equatable {
     var isConfirmedSilent: Bool {
         if case .silencedVerified = self { return true }
         return false
+    }
+
+    /// Translate the journal's state into the presentation layer's locale-free
+    /// kind. Pure mapping — no decision is made here; the presenter owns the
+    /// display logic and the view only renders its output.
+    var presentationKind: ToneStateKind {
+        switch self {
+        case .untouched: return .untouched
+        case .silencedVerified: return .silencedVerified
+        case .silencedUnverified: return .silencedUnverified
+        case .silencedAfterRestart: return .silencedAfterRestart
+        case .silencedLegacy: return .silencedLegacy
+        case .originalVerified: return .original
+        case .lost: return .lost
+        }
     }
 }
 

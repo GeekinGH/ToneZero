@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
-"""Validate the Localizable.strings pair and its use from Swift sources.
+"""Validate the .strings catalog pairs and their use from Swift sources.
 
-Checks that both files parse as `key = value;` entries, that their key sets are
-identical, that no key is duplicated, that %-style format placeholders line up
-between the two languages, and that every `String(localized:)` key used in the
-Swift sources actually exists in both catalogs. Run from the repository root:
+Two catalogs are checked:
+
+* ``Localizable.strings`` — the app UI. Every ``String(localized:)`` key used
+  in Swift must exist in both languages.
+* ``AppShortcuts.strings`` — the Siri phrases. Every phrase declared in an
+  ``AppShortcutsProvider.phrases`` array must exist (normalized) in both
+  languages, every utterance must carry the application-name token in both its
+  key and value (Xcode 15+ validation), and neither catalog may drift from the
+  Swift declarations.
+
+For each pair the script checks that both files parse as ``key = value;``
+entries, that their key sets are identical, that no key is duplicated, and
+that %-style format placeholders line up between the languages. Run from the
+repository root:
 
     python3 scripts/check-localization.py
 """
@@ -22,6 +32,13 @@ LINE_COMMENT = re.compile(r"//[^\n]*")
 # "%1$d of %2$d" becomes "%2$d 个文件里有 %1$d 个".
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?([@sduf])")
 LOCALIZED_CALL = re.compile(r'String\(localized:\s*"((?:[^"\\]|\\.)*)"')
+
+# App Shortcut phrases: interpolate the app name in Swift, but store it as the
+# ${applicationName} token in AppShortcuts.strings (both key and value).
+PHRASES_BLOCK = re.compile(r"phrases:\s*\[(.*?)\]", re.S)
+SWIFT_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+SWIFT_APP_TOKEN = r"\(.applicationName)"
+STRINGS_APP_TOKEN = "${applicationName}"
 
 APP_DIR = "ToneZero"
 
@@ -81,61 +98,110 @@ def used_keys():
     return used
 
 
+def declared_phrases():
+    """Map each normalized App Shortcut phrase to the files declaring it."""
+    used = {}
+    for path in swift_sources():
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        for block in PHRASES_BLOCK.finditer(text):
+            for literal in SWIFT_STRING.finditer(block.group(1)):
+                phrase = literal.group(1)
+                if SWIFT_APP_TOKEN not in phrase:
+                    continue
+                key = phrase.replace(SWIFT_APP_TOKEN, STRINGS_APP_TOKEN)
+                used.setdefault(key, []).append(path)
+    return used
+
+
 def main():
     pairs = [
         (
             "ToneZero/en.lproj/Localizable.strings",
             "ToneZero/zh-Hans.lproj/Localizable.strings",
+            "localizable",
+        ),
+        (
+            "ToneZero/en.lproj/AppShortcuts.strings",
+            "ToneZero/zh-Hans.lproj/AppShortcuts.strings",
+            "appshortcuts",
         ),
     ]
     failed = False
 
-    for en_path, zh_path in pairs:
+    for en_path, zh_path, kind in pairs:
         print(f"== {en_path} <-> {zh_path}")
+        pair_failed = False
         en, en_dups, en_residual = parse(en_path)
         zh, zh_dups, zh_residual = parse(zh_path)
         print(f"   EN keys: {len(en)}  ZH keys: {len(zh)}")
 
         if en_residual:
-            failed = True
+            pair_failed = True
             print(f"   !! unparsed content in EN: {en_residual[:300]!r}")
         if zh_residual:
-            failed = True
+            pair_failed = True
             print(f"   !! unparsed content in ZH: {zh_residual[:300]!r}")
         for key in en_dups:
-            failed = True
+            pair_failed = True
             print(f"   !! duplicate EN key: {key[:80]!r}")
         for key in zh_dups:
-            failed = True
+            pair_failed = True
             print(f"   !! duplicate ZH key: {key[:80]!r}")
 
         for key in sorted(set(en) - set(zh)):
-            failed = True
+            pair_failed = True
             print(f"   !! missing in ZH: {key[:90]!r}")
         for key in sorted(set(zh) - set(en)):
-            failed = True
+            pair_failed = True
             print(f"   !! missing in EN: {key[:90]!r}")
 
         for key in sorted(set(en) & set(zh)):
             en_ph = placeholders(en[key])
             zh_ph = placeholders(zh[key])
             if en_ph != zh_ph:
-                failed = True
+                pair_failed = True
                 print(f"   !! placeholder mismatch {key[:70]!r}: en={en_ph} zh={zh_ph}")
 
-        # Every String(localized:) key referenced from Swift must exist in both
-        # catalogs, otherwise that string ships untranslated at runtime.
-        used = used_keys()
-        print(f"   String(localized:) keys referenced in Swift: {len(used)}")
-        for key in sorted(set(used) - set(en)):
-            failed = True
-            print(f"   !! referenced but missing from EN: {key[:90]!r} <- {used[key]}")
-        for key in sorted(set(used) - set(zh)):
-            failed = True
-            print(f"   !! referenced but missing from ZH: {key[:90]!r} <- {used[key]}")
+        if kind == "localizable":
+            # Every String(localized:) key referenced from Swift must exist in
+            # both catalogs, otherwise that string ships untranslated.
+            used = used_keys()
+            print(f"   String(localized:) keys referenced in Swift: {len(used)}")
+            for key in sorted(set(used) - set(en)):
+                pair_failed = True
+                print(f"   !! referenced but missing from EN: {key[:90]!r} <- {used[key]}")
+            for key in sorted(set(used) - set(zh)):
+                pair_failed = True
+                print(f"   !! referenced but missing from ZH: {key[:90]!r} <- {used[key]}")
+        elif kind == "appshortcuts":
+            phrases = declared_phrases()
+            print(f"   App Shortcut phrases declared in Swift: {len(phrases)}")
+            for key in sorted(set(phrases) - set(en)):
+                pair_failed = True
+                print(f"   !! phrase declared in Swift but missing from EN: {key[:90]!r} <- {phrases[key]}")
+            for key in sorted(set(phrases) - set(zh)):
+                pair_failed = True
+                print(f"   !! phrase declared in Swift but missing from ZH: {key[:90]!r} <- {phrases[key]}")
+            for key in sorted(set(en) - set(phrases)):
+                pair_failed = True
+                print(f"   !! EN utterance not declared in Swift (drift): {key[:90]!r}")
+            for key in sorted(set(zh) - set(phrases)):
+                pair_failed = True
+                print(f"   !! ZH utterance not declared in Swift (drift): {key[:90]!r}")
+            # Xcode 15+ rejects an utterance whose key or value lacks the token.
+            for key, value in en.items():
+                if STRINGS_APP_TOKEN not in key or STRINGS_APP_TOKEN not in value:
+                    pair_failed = True
+                    print(f"   !! EN utterance missing applicationName token: {key[:90]!r}")
+            for key, value in zh.items():
+                if STRINGS_APP_TOKEN not in key or STRINGS_APP_TOKEN not in value:
+                    pair_failed = True
+                    print(f"   !! ZH utterance missing applicationName token: {key[:90]!r}")
 
-        if not failed:
+        if not pair_failed:
             print("   OK: identical keys, no duplicates, placeholders consistent, all Swift references present")
+        failed = failed or pair_failed
 
     return 1 if failed else 0
 

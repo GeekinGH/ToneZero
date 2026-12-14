@@ -46,7 +46,7 @@
 "Telegram Channel" = "Telegram 频道";
 "Follow Channel" = "关注频道";
 "About ToneZero" = "软件介绍";
-"iOS/iPadOS 18.0–27.2 beta 2" = "iOS/iPadOS 18.0–27.2 beta 2";
+"iOS/iPadOS 18.1–27.2 beta 2" = "iOS/iPadOS 18.1–27.2 beta 2";
 "Applying silence to call recording tones" = "正在执行静音操作，请不要退出软件";
 "Restoring original call recording tones" = "正在执行恢复原音操作，请不要退出软件";
 "Runtime Log" = "运行日志";
@@ -254,9 +254,14 @@
 "License" = "许可";
 "Credits" = "致谢";
 "Repository & Updates" = "仓库与更新";
-"ToneZero is a modified version of AirBeep (GPL-3.0). Original work © the AirBeep authors; ToneZero modifications © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@." = "ToneZero 是基于 AirBeep（GPL-3.0）二次开发的版本。原作版权归 AirBeep 作者所有；ToneZero 修改部分版权归 2026 ToneZero 贡献者所有。首次修改日期 %@，当前版本 %@。";
+"ToneZero is free software released under GPL-3.0. It incorporates the hotd0g disclosure-tone access shim (by way of Facet) and the AirCard / Airlift tunnel client; see Credits. © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@." = "ToneZero 是以 GPL-3.0 发布的自由软件，其中包含 hotd0g 提示音访问 shim（经 Facet）与 AirCard / Airlift 隧道客户端，详见致谢。© 2026 ToneZero 贡献者。首次修改日期 %@，当前版本 %@。";
 "This program comes with ABSOLUTELY NO WARRANTY. It is free software distributed under the GNU General Public License v3.0, and you may redistribute it under the same licence." = "本程序不提供任何担保。它是依据 GNU 通用公共许可证第 3 版（GPLv3）发布的自由软件，你可以按同一许可证再分发。";
 "Read the GPL-3.0 licence" = "查看 GPL-3.0 许可证";
+"The disclosure-tone access shim is Facet's implementation of hotd0g, both GPL-3.0. The full source and licence notices ship with the app." = "提示音访问 shim 采用 Facet 对 hotd0g 的实现，两者均为 GPL-3.0。完整源码与许可声明随 App 提供。";
+"hotd0g reference" = "hotd0g 项目";
+"Facet reference" = "Facet 项目";
+"The Airlift tunnel client is built from AirCard-iOS (MIT) through additive patches." = "Airlift 隧道客户端基于 AirCard-iOS（MIT）以增量补丁构建。";
+"AirCard-iOS reference" = "AirCard-iOS 项目";
 "Dynamic, on-device silence generation draws on the approach from ios-calltone-silence: it reads this device's original tone and makes a matching silent one." = "本机动态生成静音件参考自 ios-calltone-silence：读取本机原始提示音并生成规格匹配的静音件。";
 "ios-calltone-silence reference" = "ios-calltone-silence 参考项目";
 "GitHub repository" = "GitHub 仓库";
@@ -377,6 +382,7 @@
 "Browse silence cache folder" = "浏览静音缓存文件夹";
 "Folder path" = "文件夹路径";
 "This is the folder ToneZero uses on this device. Its exact location differs between a normal install and a LiveContainer guest, so the path is shown as the live value rather than a fixed one." = "这是 ToneZero 在这台设备上使用的文件夹。正常安装和 LiveContainer 客人容器里的实际位置不同，所以这里显示实时路径，而不是写死的一个。";
+"Siri phrases and Shortcuts are unavailable inside LiveContainer: a guest app never registers with iOS. Install with SideStore or AltStore to use them." = "LiveContainer 里无法使用 Siri 短语和快捷指令：客人 App 不会向 iOS 注册。要语音控制请用 SideStore 或 AltStore 侧载安装。";
 "Tap a file to share it. These are the bytes on this device; exporting keeps a copy before a reinstall clears them." = "点按文件即可分享。这里显示的是设备上的实际文件，提前导出留存，重装清空后就不丢了。";
 
 "Airlift" = "Airlift";
@@ -398,3 +404,39 @@
 "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "Airlift 用来访问系统卷的配对记录。请在 App 之外留一份副本：重新配对会覆盖这个文件，而没有它就无法读取或改写提示音。";
 "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "还没有配对文件。先运行 Airlift 设置；配对记录生成后，这里才会出现分享入口。";
 "the silence setting changed" = "静音设置已改变";
+"Direct channel" = "直写通道";
+"Paired channel" = "配对通道";
+"Channel not set up" = "尚未设置通道";
+"Detected once at setup · writes tones in place" = "设置时探测一次 · 直接改写提示音";
+"Detected once at setup · pairing + tunnel" = "设置时探测一次 · 配对 + 隧道";
+"Run setup to detect a channel" = "运行设置以探测通道";
+"Set up a channel" = "设置通道";
+"Re-detect channel" = "重新检测通道";
+"The remembered channel is unavailable. Re-detect to choose a channel again." = "已记住的通道当前不可用。请重新检测以再次选择通道。";
+"The app signature does not match what the direct channel needs. Re-detect to try the paired channel." = "应用签名与直写通道所需的不一致。请重新检测以尝试配对通道。";
+"The paired channel needs a pairing file. Run setup to import one." = "配对通道需要配对文件。请运行设置以导入。";
+"The paired channel needs the loopback tunnel. Enable it and re-detect." = "配对通道需要回环隧道。请开启后重新检测。";
+"The operation could not be completed. Re-detect the channel and try again." = "操作未能完成。请重新检测通道后重试。";
+
+"Detect a direct channel" = "检测直写通道";
+"ToneZero tests once whether it can reach the tone files directly. If it works, that route is remembered and the rest of the setup is skipped — no pairing needed. Nothing is probed again on later runs." = "ToneZero 会检测一次能否直接访问提示音文件。若成功，就记住这条通道并跳过后续设置——无需配对。以后的运行不会再检测。";
+"Testing the direct channel…" = "正在检测直写通道…";
+"Test direct channel" = "检测直写通道";
+"Test again" = "再测一次";
+"Direct channel works. This route is now saved." = "直写通道可用，已记住此通道。";
+"Paired channel selected." = "已选择配对通道。";
+"Direct channel unavailable. You can set up the paired channel next." = "直写通道不可用，下一步可以设置配对通道。";
+"No channel is available on this iOS release." = "此 iOS 版本没有可用通道。";
+
+"Locking" = "锁定";
+"Lock tone files" = "锁定提示音文件";
+"Current state" = "当前状态";
+"Not locked" = "未锁定";
+"Locked: %@" = "已锁定：%@";
+"Unlock now" = "立即解锁";
+"Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write." = "锁定默认关闭。已锁定的文件在重装后仍在，但会阻止 iOS 重建提示音——卸载前请先回来解锁。ToneZero 每次写入前会自动解锁。";
+"The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks." = "已记住的通道不支持锁定。这是通道能力，不是设置项——配对通道没有文件锁。";
+"Unlock before uninstalling" = "卸载前请先解锁";
+"Enable locking" = "启用锁定";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "锁定提示音文件可以防止静音被还原，但也会阻止 iOS 重建它们。卸载或移除 ToneZero 前，请回到这里解锁——否则提示音会一直锁着，直到你更改系统语言。";
+"Files unlocked" = "已解锁";

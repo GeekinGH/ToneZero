@@ -22,6 +22,14 @@ struct ToneZeroApp: App {
         ToneZeroLog.shared.append(
             "app: \(BuildChannel.logLabel), \(SilenceCache.describe())"
         )
+
+        // Wire the 3.0 packages exactly once. The pairing path and tunnel
+        // state are value reads supplied to the composition root; no tone-file
+        // probe happens here — the wizard owns the one-time channel detection.
+        AppComposition.shared = AppComposition(
+            pairingPath: { PairingController.pairingFilePath() },
+            tunnelActive: { NetworkStatus.loopbackTunnelActive }
+        )
     }
 
     var body: some Scene {

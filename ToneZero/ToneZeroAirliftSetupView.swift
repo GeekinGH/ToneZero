@@ -172,16 +172,16 @@ struct ToneZeroAirliftSetupView: View {
     }
 
     private var readyView: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: SetupDesign.blockSpacing) {
             Spacer()
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 54, weight: .semibold))
-                .foregroundStyle(.green)
-            Text("Airlift Ready")
-                .font(.largeTitle.bold())
-            Text("Pairing and LocalDevVPN are ready. Return to ToneZero to read or change the recording tones.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            SetupDesign.stepIcon("checkmark.circle.fill", tint: .green)
+            SetupDesign.stepTitle("Airlift Ready")
+            SetupDesign.card {
+                Text("Pairing and LocalDevVPN are ready. Return to ToneZero to read or change the recording tones.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
             Spacer()
             Button("Done") {
                 dismiss()
@@ -190,7 +190,7 @@ struct ToneZeroAirliftSetupView: View {
             .controlSize(.large)
             .frame(maxWidth: .infinity)
         }
-        .padding(24)
+        .padding(SetupDesign.screenPadding)
     }
 
     private func beginPairing() {

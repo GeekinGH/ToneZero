@@ -51,7 +51,7 @@ final class AirliftWiFiMonitor: ObservableObject {
 
 struct AirliftWiFiCheckingView: View {
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: SetupDesign.blockSpacing) {
             Spacer()
             ProgressView()
                 .controlSize(.large)
@@ -60,26 +60,27 @@ struct AirliftWiFiCheckingView: View {
                 .foregroundStyle(.secondary)
             Spacer()
         }
-        .padding(24)
+        .padding(SetupDesign.screenPadding)
     }
 }
 
 struct AirliftWiFiRequiredView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: SetupDesign.blockSpacing) {
             Spacer()
-            Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 44))
-                .foregroundStyle(.tint)
-            Text("Wi-Fi Required")
-                .font(.largeTitle.bold())
-            Text("Airlift requires an active Wi-Fi connection. LocalDevVPN does not work over cellular.")
-                .foregroundStyle(.secondary)
-            Text("Connect this iPhone to a Wi-Fi network to continue. ToneZero will continue automatically once Wi-Fi is available.")
-                .foregroundStyle(.secondary)
+            SetupDesign.stepIcon("wifi.exclamationmark")
+            SetupDesign.stepTitle("Wi-Fi Required")
+            SetupDesign.card {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Airlift requires an active Wi-Fi connection. LocalDevVPN does not work over cellular.")
+                        .foregroundStyle(.secondary)
+                    Text("Connect this iPhone to a Wi-Fi network to continue. ToneZero will continue automatically once Wi-Fi is available.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Spacer()
         }
-        .padding(24)
+        .padding(SetupDesign.screenPadding)
     }
 }
 
@@ -95,14 +96,16 @@ struct AirliftPairingView: View {
     var onDevicePairingSupported: Bool = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: SetupDesign.blockSpacing) {
             Spacer()
             header
             instructions
             if let pin {
-                Text(pin)
-                    .font(.largeTitle.monospacedDigit())
-                    .frame(maxWidth: .infinity)
+                SetupDesign.card {
+                    Text(pin)
+                        .font(.largeTitle.monospacedDigit())
+                        .frame(maxWidth: .infinity)
+                }
             }
             if let error {
                 Text(error).foregroundStyle(.red)
@@ -118,16 +121,13 @@ struct AirliftPairingView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
-        .padding(24)
+        .padding(SetupDesign.screenPadding)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "iphone.gen3.radiowaves.left.and.right")
-                .font(.system(size: 44))
-                .foregroundStyle(.tint)
-            Text("Pair this iPhone")
-                .font(.largeTitle.bold())
+            SetupDesign.stepIcon("iphone.gen3.radiowaves.left.and.right")
+            SetupDesign.stepTitle("Pair this iPhone")
         }
     }
 
@@ -201,7 +201,7 @@ struct PairingToolLinks: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: SetupDesign.rowRadius))
     }
 
     private func toolLink(name: String, detail: String, url: String) -> some View {
@@ -236,13 +236,10 @@ struct AirliftVPNView: View {
     @State private var tunnelAddress: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: SetupDesign.blockSpacing) {
             Spacer()
-            Image(systemName: "network")
-                .font(.system(size: 44))
-                .foregroundStyle(.tint)
-            Text("Connect LocalDevVPN")
-                .font(.largeTitle.bold())
+            SetupDesign.stepIcon("network")
+            SetupDesign.stepTitle("Connect LocalDevVPN")
             Text("Open LocalDevVPN, tap Connect, then return to ToneZero.")
                 .foregroundStyle(.secondary)
             Button("Open LocalDevVPN", action: openLocalDevVPN)
@@ -271,44 +268,35 @@ struct AirliftVPNView: View {
             .controlSize(.large)
             .disabled(checking)
         }
-        .padding(24)
+        .padding(SetupDesign.screenPadding)
         .onAppear { tunnelAddress = NetworkStatus.tunnelInterfaceAddress }
     }
 
     /// Shows the Wi-Fi address and, when up, the VPN tunnel address. Useful when
     /// the connection fails: the tunnel address must be on the expected subnet.
     private var networkStatusRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            statusLine(
-                symbol: "wifi",
-                label: String(localized: "Wi-Fi"),
-                value: NetworkStatus.wifiActive
-                    ? (NetworkStatus.interfaces().first { $0.name == "en0" && $0.isUp }?.ipv4
-                        ?? String(localized: "Connected"))
-                    : String(localized: "Not connected")
-            )
-            statusLine(
-                symbol: "network.badge.shield.half.filled",
-                label: "LocalDevVPN",
-                value: tunnelAddress ?? String(localized: "Not connected")
-            )
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 10))
-    }
-
-    private func statusLine(symbol: String, label: String, value: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .frame(width: 18)
-            Text(label)
-            Spacer(minLength: 8)
-            Text(verbatim: value)
-                .font(.footnote.monospaced())
-                .multilineTextAlignment(.trailing)
+        let wifiConnected = NetworkStatus.wifiActive
+        let wifiValue = wifiConnected
+            ? (NetworkStatus.interfaces().first { $0.name == "en0" && $0.isUp }?.ipv4
+                ?? String(localized: "Connected"))
+            : String(localized: "Not connected")
+        let tunnelUp = tunnelAddress != nil
+        return SetupDesign.card {
+            VStack(alignment: .leading, spacing: 8) {
+                SetupStatusRow(
+                    symbol: "wifi",
+                    label: "Wi-Fi",
+                    value: wifiValue,
+                    valueIsGood: wifiConnected
+                )
+                SetupStatusRow(
+                    symbol: "network.badge.shield.half.filled",
+                    label: "LocalDevVPN",
+                    value: tunnelAddress ?? String(localized: "Not connected"),
+                    valueIsGood: tunnelUp
+                )
+            }
+            .font(.footnote)
         }
     }
 

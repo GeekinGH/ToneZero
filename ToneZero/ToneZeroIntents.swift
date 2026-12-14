@@ -2,8 +2,8 @@
 //  ToneZeroIntents.swift
 //  ToneZero
 //
-//  Shortcuts entry points for the three device actions. There is no Siri
-//  phrase registration on purpose — see the note at the bottom of this file.
+//  Shortcuts entry points for the three device actions, plus the Siri phrase
+//  registration. Phrase design notes live with the provider at the bottom.
 //  Adapted from AirliftSilence-iOS (`SilenceIntents.swift`, MIT; full notice in
 //  `Vendor/AirliftSilence-iOS/LICENSE`) for ToneZero's dynamic silence
 //  generation and serialized service queue.
@@ -133,26 +133,56 @@ struct ToneZeroRestoreIntent: AppIntent {
     }
 }
 
-// MARK: - No App Shortcuts
+// MARK: - App Shortcuts
 
-/// There is deliberately **no** `AppShortcutsProvider` here.
+/// Siri phrases for the three actions. The intents themselves are unchanged —
+/// existing user-built Shortcuts keep calling them by name.
 ///
-/// A provider would register phrases ("ToneZero 静音") and let Siri call an
-/// intent directly, without a Shortcut in between. That run has no way to
-/// raise the LocalDevVPN tunnel — a phrase is one intent and nothing else — so
-/// the silence it performs either fails on a device with no tunnel up, or only
-/// works when a cache written by an earlier run happens to still match. A
-/// user-made Shortcut does not have that problem: it can Enable LocalDevVPN,
-/// wait, then call this intent, and Siri runs *that* by name.
+/// The earlier build deliberately had no provider. Two field problems caused
+/// that, and both are designed around here rather than left to chance:
 ///
-/// Two more reasons, from the field. Several phrases sharing a suffix
-/// ("…提示音") made Siri unable to pick one and show a list of all three
-/// instead. And picking from that list brings the app forward, which sends the
-/// silence down the foreground path, which requires the tunnel — the same
-/// failure again, this time with a tap.
+/// 1. **Distinct core words.** Several phrases ending in the same suffix
+///    ("…提示音") made Siri unable to pick one and show a disambiguation list
+///    of all three. Choosing from that list brings the app forward, which puts
+///    silence on the foreground path — the very path that needs a raised
+///    tunnel. The three phrases below share no suffix and lead with different
+///    words: active / Silence / Restore (是否 / 立即 / 还原).
 ///
-/// Removing the provider costs nothing the intents still need: `AppIntent`
-/// conformance alone puts all three in the Shortcuts action library, so
-/// existing Shortcuts keep working, and `supportedModes` is what lets the
-/// silence run on a locked screen — not the phrases. The only losses are the
-/// pre-made Siri phrases and Spotlight entries.
+/// 2. **No live tunnel at phrase time.** A phrase runs one intent and nothing
+///    else, so it cannot raise LocalDevVPN first. With the on-device silence
+///    cache a silence phrase is a single write with no read and no tunnel, so
+///    it completes from the lock screen. Check and restore stay foreground —
+///    they need a read — and their `openAppWhenRun` expresses that.
+///
+/// Every phrase carries `\(.applicationName)`; App Intents rejects a phrase
+/// without that token ("unresolved variable(s) found"). Phrases are localized
+/// in `AppShortcuts.strings` (en / zh-Hans), which is a separate table from
+/// `Localizable.strings`.
+struct ToneZeroShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: ToneZeroCheckIntent(),
+            phrases: ["Is \(.applicationName) active?"],
+            shortTitle: "Check announcement",
+            systemImageName: "waveform.path.ecg"
+        )
+        AppShortcut(
+            intent: ToneZeroSilenceIntent(),
+            phrases: ["Silence with \(.applicationName)"],
+            shortTitle: "Silence announcement",
+            systemImageName: "speaker.wave.2.fill"
+        )
+        AppShortcut(
+            intent: ToneZeroRestoreIntent(),
+            phrases: ["Restore with \(.applicationName)"],
+            shortTitle: "Restore announcement",
+            systemImageName: "speaker.wave.2"
+        )
+    }
+}
+
+/// Siri and Shortcuts are registered with the system only by an app installed
+/// normally (SideStore / AltStore / Feather). Inside LiveContainer the app is a
+/// guest and never registers, so none of the three phrases — nor any shortcut
+/// built around them — is visible. The About page and both READMEs state this;
+/// the LiveContainer section there documents the URL-scheme fallback.

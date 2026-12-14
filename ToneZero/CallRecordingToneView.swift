@@ -1,9 +1,11 @@
 import SwiftUI
+import ToneUseCases
 import UIKit
 
 struct ToneZeroRootView: View {
     @StateObject private var service = CallRecordingToneService.shared
     @ObservedObject private var status = ToneZeroStatusStore.shared
+    @ObservedObject private var composition = AppComposition.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingAbout = false
     @State private var showingAirliftSetup = false
@@ -171,10 +173,119 @@ struct ToneZeroRootView: View {
         VStack(spacing: 16) {
             header
             workflowRail
+            routeCard
             banners
             statusCard
             toneActions
             details
+        }
+    }
+
+    /// The remembered channel, straight from the wizard's persisted choice.
+    /// This is a label, never a live probe: showing a green "connected" dot
+    /// here would re-introduce the per-run detection the design removes.
+    private var homePresentation: HomePresentation {
+        composition.homePresentation(toneState: displayState.presentationKind)
+    }
+
+    private var routeCard: some View {
+        let present = homePresentation
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: routeBadgeSymbol(present.routeBadge))
+                Text(routeBadgeTitle(present.routeBadge))
+                    .font(.subheadline.weight(.semibold))
+                Spacer(minLength: 4)
+                Text(routeBadgeDetail(present.routeBadge))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(routeBadgeColor(present.routeBadge))
+
+            if present.showsSetupGuide {
+                Button {
+                    showingOnboarding = true
+                } label: {
+                    Label("Set up a channel", systemImage: "wand.and.stars")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .tint(.orange)
+            }
+
+            if let failure = present.failure {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(verbatim: failureReasonText(failure.reasonCode))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote)
+                .foregroundStyle(.orange)
+                if failure.offersRedetect {
+                    Button {
+                        showingOnboarding = true
+                    } label: {
+                        Label("Re-detect channel", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.footnote.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.orange)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+    }
+
+    private func routeBadgeSymbol(_ badge: RouteBadge) -> String {
+        switch badge {
+        case .direct: return "bolt.fill"
+        case .paired: return "link.circle.fill"
+        case .none: return "questionmark.circle.fill"
+        }
+    }
+
+    private func routeBadgeTitle(_ badge: RouteBadge) -> LocalizedStringKey {
+        switch badge {
+        case .direct: return "Direct channel"
+        case .paired: return "Paired channel"
+        case .none: return "Channel not set up"
+        }
+    }
+
+    private func routeBadgeDetail(_ badge: RouteBadge) -> LocalizedStringKey {
+        switch badge {
+        case .direct: return "Detected once at setup · writes tones in place"
+        case .paired: return "Detected once at setup · pairing + tunnel"
+        case .none: return "Run setup to detect a channel"
+        }
+    }
+
+    private func routeBadgeColor(_ badge: RouteBadge) -> Color {
+        switch badge {
+        case .direct: return .green
+        case .paired: return .blue
+        case .none: return .orange
+        }
+    }
+
+    /// The structured failure code from the use case mapped to a localized
+    /// sentence. Unknown codes fall back to a generic message rather than
+    /// leaking the machine code into the UI.
+    private func failureReasonText(_ code: String) -> String {
+        if code.hasPrefix("probeUnavailable") || code == "routeUnavailable" {
+            return String(localized: "The remembered channel is unavailable. Re-detect to choose a channel again.")
+        }
+        switch code {
+        case "signatureMismatch":
+            return String(localized: "The app signature does not match what the direct channel needs. Re-detect to try the paired channel.")
+        case "needsPairing":
+            return String(localized: "The paired channel needs a pairing file. Run setup to import one.")
+        case "tunnelDown":
+            return String(localized: "The paired channel needs the loopback tunnel. Enable it and re-detect.")
+        default:
+            return String(localized: "The operation could not be completed. Re-detect the channel and try again.")
         }
     }
 

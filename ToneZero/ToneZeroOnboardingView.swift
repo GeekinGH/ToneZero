@@ -1,5 +1,7 @@
 import SwiftUI
 import Network
+import ToneCore
+import ToneUseCases
 
 /// First-run setup wizard. It walks a new install through the operations that
 /// matter, in the order that makes them work: understand the legal context,
@@ -14,6 +16,7 @@ import Network
 /// It can be skipped at any time and restarted from Settings.
 struct ToneZeroOnboardingView: View {
     @ObservedObject private var service = CallRecordingToneService.shared
+    @ObservedObject private var composition = AppComposition.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var step: Step = .welcome
@@ -25,6 +28,9 @@ struct ToneZeroOnboardingView: View {
     @State private var silenceError: String?
     @State private var checkMessage: String?
     @State private var checkError: String?
+    /// The one-time direct-channel probe result. `nil` until the user runs it.
+    @State private var detectionResult: DetectionResult?
+    @State private var detecting = false
     /// Triggers a re-read when Wi-Fi or the VPN changes while the wizard is
     /// open. It is only a trigger: the decision still comes from the interface
     /// table, because `NWPath` reports the Wi-Fi path as unsatisfied once the
@@ -32,7 +38,7 @@ struct ToneZeroOnboardingView: View {
     @State private var pathMonitor: NWPathMonitor?
 
     private enum Step: Int, CaseIterable {
-        case welcome, environment, pairing, silence, done
+        case welcome, environment, detection, pairing, silence, done
     }
 
     var body: some View {
@@ -153,6 +159,7 @@ struct ToneZeroOnboardingView: View {
         switch step {
         case .welcome: welcomeStage
         case .environment: environmentStage
+        case .detection: detectionStage
         case .pairing: pairingStage
         case .silence: silenceStage
         case .done: doneStage
@@ -216,6 +223,77 @@ struct ToneZeroOnboardingView: View {
             Text("Turning Wi-Fi or the VPN on or off while this screen is open updates both rows automatically.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The one-time direct-channel probe. It runs a full business test — read
+    /// the originals, write matching silence, read back and confirm by
+    /// waveform — and restores the originals if anything fails. Passing here
+    /// means the route is remembered and no pairing is needed; failing means
+    /// the wizard offers the paired channel (where iOS still supports it).
+    private var detectionStage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Image(systemName: "bolt.fill")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(.orange)
+            Text("Detect a direct channel")
+                .font(.title3.bold())
+            Text("ToneZero tests once whether it can reach the tone files directly. If it works, that route is remembered and the rest of the setup is skipped — no pairing needed. Nothing is probed again on later runs.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+
+            if detecting {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Testing the direct channel…")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } else if let result = detectionResult {
+                detectionOutcome(result)
+            }
+
+            Button {
+                runDetection()
+            } label: {
+                Label(detectionResult == nil ? "Test direct channel" : "Test again",
+                      systemImage: "bolt.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.orange)
+            .controlSize(.large)
+            .disabled(detecting || service.isBusy)
+        }
+    }
+
+    @ViewBuilder
+    private func detectionOutcome(_ result: DetectionResult) -> some View {
+        switch result.route {
+        case .hotd0g:
+            Label("Direct channel works. This route is now saved.", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.green)
+        case .airlift:
+            Label("Paired channel selected.", systemImage: "link.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.blue)
+        case .none:
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    result.needsAirliftSetup
+                        ? "Direct channel unavailable. You can set up the paired channel next."
+                        : "No channel is available on this iOS release.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+                if let code = result.failureCode {
+                    Text(verbatim: code)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
     }
 
@@ -373,11 +451,11 @@ struct ToneZeroOnboardingView: View {
                     .tint(.orange)
                     .controlSize(.large)
             } else {
-                Button("Continue") { step = Step(rawValue: step.rawValue + 1)! }
+                Button("Continue") { step = nextStep() }
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
                     .controlSize(.large)
-                    .disabled(service.isBusy)
+                    .disabled(service.isBusy || detecting || (step == .detection && detectionResult == nil))
             }
         }
     }
@@ -388,6 +466,41 @@ struct ToneZeroOnboardingView: View {
         let path = PairingController.pairingFilePath()
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
         pairingReady = size > 0
+        // Pairing file present: record the paired route so daily runs follow
+        // it without ever probing the direct channel again.
+        if pairingReady, composition.snapshot.route != .airlift {
+            _ = composition.confirmAirlift()
+        }
+    }
+
+    /// Runs the one-time direct-channel business test. The case restores the
+    /// originals on failure, so this never leaves the device half-silenced.
+    private func runDetection() {
+        detecting = true
+        Task {
+            let result = await composition.detectChannel()
+            await MainActor.run {
+                detectionResult = result
+                detecting = false
+            }
+        }
+    }
+
+    /// Where "Continue" goes. A passing direct probe skips pairing entirely
+    /// (the probe already silenced and verified the tones), so the wizard goes
+    /// straight to done. A failure routes to pairing where that is possible.
+    private func nextStep() -> Step {
+        switch step {
+        case .detection:
+            guard let result = detectionResult else { return .detection }
+            switch result.route {
+            case .hotd0g: return .done
+            case .airlift: return .pairing
+            case .none: return result.needsAirliftSetup ? .pairing : .done
+            }
+        default:
+            return Step(rawValue: step.rawValue + 1) ?? .done
+        }
     }
 
     /// Starts a generic path monitor purely as a change trigger, so the two

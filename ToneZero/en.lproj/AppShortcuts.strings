@@ -1,0 +1,7 @@
+/* App Shortcut phrases. Keys are the Swift phrases with \(.applicationName)
+   normalized to ${applicationName}; Xcode 15+ requires the token in both
+   the key and the value of every utterance. */
+
+"Is ${applicationName} active?" = "Is ${applicationName} active?";
+"Silence with ${applicationName}" = "Silence with ${applicationName}";
+"Restore with ${applicationName}" = "Restore with ${applicationName}";

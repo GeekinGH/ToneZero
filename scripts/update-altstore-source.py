@@ -32,7 +32,8 @@ def parse_args():
     parser.add_argument("--url", required=True, help="direct download URL of the IPA")
     parser.add_argument("--size", required=True, type=int, help="IPA size in bytes")
     parser.add_argument("--date", help="ISO 8601 UTC timestamp; defaults to now")
-    parser.add_argument("--min-os", default="18.0")
+    # Native call recording first shipped in iOS 18.1; 18.0 has no tones.
+    parser.add_argument("--min-os", default="18.1")
     parser.add_argument("--bundle", default=DEFAULT_BUNDLE)
     parser.add_argument("--keep", type=int, default=20, help="versions to retain")
     parser.add_argument("--notes", help="release notes; defaults to a link to the release")

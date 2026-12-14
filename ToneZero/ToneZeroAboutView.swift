@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct ToneZeroAboutView: View {
+    @ObservedObject private var composition = AppComposition.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showingAdvanced = false
     @State private var showingAirliftSetup = false
@@ -33,6 +34,10 @@ struct ToneZeroAboutView: View {
     /// screen's own description of it, and clearing it until the next unlocked
     /// run is the difference between a Shortcut working and refusing.
     @State private var confirmingForget = false
+    /// Live lock state read back from the device. Never cached across launches.
+    @State private var lockedTones: [String] = []
+    @State private var showingLockWarning = false
+    @State private var showingUnlockNotice = false
 
     /// The service owns the cache: these are its bytes, and a change made here
     /// has to reach the same state the home screen reads.
@@ -44,6 +49,9 @@ struct ToneZeroAboutView: View {
     private let referenceURL = "https://github.com/jiutinglifeng/ios-calltone-silence"
     private let automationReferenceURL = "https://github.com/YiHoooong/AirliftSilence-iOS"
     private let automationLicenseURL = "https://github.com/YiHoooong/AirliftSilence-iOS/blob/main/LICENSE"
+    private let hotd0gURL = "https://github.com/lostfnm/hotd0g"
+    private let facetURL = "https://github.com/huami1314/Facet"
+    private let aircardURL = "https://github.com/mak5er/AirCard-iOS"
 
     /// GPL-3.0 §5(a) asks a modified version to state that it was modified and
     /// to give a relevant date. Only the first change needs to be a hand-written
@@ -363,8 +371,66 @@ struct ToneZeroAboutView: View {
                     )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    Text("Siri phrases and Shortcuts are unavailable inside LiveContainer: a guest app never registers with iOS. Install with SideStore or AltStore to use them.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
+
+                Section("Locking") {
+                    if composition.supportsLocking {
+                        Toggle("Lock tone files", isOn: Binding(
+                            get: { composition.lockEnabled },
+                            set: { newValue in
+                                if newValue {
+                                    showingLockWarning = true
+                                } else {
+                                    composition.lockEnabled = false
+                                    Task { await composition.unlockTones() }
+                                }
+                            }
+                        ))
+                        // The button stays tappable when files are locked:
+                        // the use case unlocks before writing.
+                        LabeledContent("Current state") {
+                            Text(lockStateText)
+                                .font(.footnote)
+                                .foregroundStyle(lockedTones.isEmpty ? Color.secondary : Color.orange)
+                        }
+                        if !lockedTones.isEmpty {
+                            Button {
+                                Task {
+                                    await composition.unlockTones()
+                                    await refreshLockedTones()
+                                    showingUnlockNotice = true
+                                }
+                            } label: {
+                                Label("Unlock now", systemImage: "lock.open")
+                            }
+                            .tint(.orange)
+                        }
+                        Text("Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .alert("Unlock before uninstalling", isPresented: $showingLockWarning) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Enable locking") {
+                        composition.lockEnabled = true
+                        Task { await composition.lockTones() }
+                    }
+                } message: {
+                    Text("Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change.")
+                }
+                .alert("Files unlocked", isPresented: $showingUnlockNotice) {
+                    Button("OK", role: .cancel) {}
+                }
+                .task { await refreshLockedTones() }
 
                 // A shared IPA carries no README, so the attribution and the
                 // two addresses have to live inside the app itself. Split into
@@ -389,7 +455,7 @@ struct ToneZeroAboutView: View {
                     // which is exactly how v2.0.6 shipped an untranslated
                     // licence notice.
                     Text(String(
-                        format: String(localized: "ToneZero is a modified version of AirBeep (GPL-3.0). Original work © the AirBeep authors; ToneZero modifications © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@."),
+                        format: String(localized: "ToneZero is free software released under GPL-3.0. It incorporates the hotd0g disclosure-tone access shim (by way of Facet) and the AirCard / Airlift tunnel client; see Credits. © 2026 ToneZero contributors. First ToneZero change %@; this build is version %@."),
                         Revision.firstChange,
                         Revision.current
                     ))
@@ -408,6 +474,17 @@ struct ToneZeroAboutView: View {
                 }
 
                 Section("Credits") {
+                    creditRow(
+                        "The disclosure-tone access shim is Facet's implementation of hotd0g, both GPL-3.0. The full source and licence notices ship with the app.",
+                        links: [
+                            ("hotd0g reference", hotd0gURL),
+                            ("Facet reference", facetURL),
+                        ]
+                    )
+                    creditRow(
+                        "The Airlift tunnel client is built from AirCard-iOS (MIT) through additive patches.",
+                        links: [("AirCard-iOS reference", aircardURL)]
+                    )
                     creditRow(
                         "Dynamic, on-device silence generation draws on the approach from ios-calltone-silence: it reads this device's original tone and makes a matching silent one.",
                         links: [("ios-calltone-silence reference", referenceURL)]
@@ -501,6 +578,29 @@ struct ToneZeroAboutView: View {
     ///
     /// The links used to sit in the same flow as the prose, so eight paragraphs
     /// and four links ran together with nothing marking where one point ended.
+    private var lockStateText: String {
+        if lockedTones.isEmpty {
+            return String(localized: "Not locked")
+        }
+        return String(
+            format: String(localized: "Locked: %@"),
+            lockedTones.joined(separator: ", ")
+        )
+    }
+
+    private func refreshLockedTones() async {
+        let paths = await composition.lockedPaths()
+        await MainActor.run {
+            lockedTones = paths
+            // Locked files with locking switched off is a leftover state (an
+            // earlier session locked them, or an update reset the toggle).
+            // Surface it on launch rather than leaving a trap before uninstall.
+            if !paths.isEmpty && !composition.lockEnabled {
+                showingUnlockNotice = true
+            }
+        }
+    }
+
     private func creditRow(
         _ text: LocalizedStringKey,
         links: [(title: LocalizedStringKey, url: String)]

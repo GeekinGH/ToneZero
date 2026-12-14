@@ -27,7 +27,7 @@ ToneZero 把 iPhone/iPad 通话录音开头和结尾的**人声告知**换成静
 
 ## 系统要求
 
-- **iPhone 或 iPad**，支持范围为 **iOS/iPadOS 18.0 – 27.2 beta 2**。27.2 beta 1（`24B5084k`）与 beta 2（`24B5089g`）按构建号精确放行；从 beta 3（`24B5099f`）起，包括正式版 `24B119` 与 27.2.1 `24B156`，Apple 关掉了本 App 依赖的 AirTraffic 文件通道：写向 Media 之外的操作会被静默跳过，符号链接也无法再暂存，因此 ToneZero 在这些版本上拒绝所有设备操作。范围内未验证的更早版本仍只显示软警告，可点一次仅本次会话放行。
+- **iPhone 或 iPad**，支持范围为 **iOS/iPadOS 18.1 – 27.2 beta 2**。27.2 beta 1（`24B5084k`）与 beta 2（`24B5089g`）按构建号精确放行；从 beta 3（`24B5099f`）起，包括正式版 `24B119` 与 27.2.1 `24B156`，Apple 关掉了本 App 依赖的 AirTraffic 文件通道：写向 Media 之外的操作会被静默跳过，符号链接也无法再暂存，因此 ToneZero 在这些版本上拒绝所有设备操作。范围内未验证的更早版本仍只显示软警告，可点一次仅本次会话放行。
 - **每次操作都要 Wi-Fi**，蜂窝网络不行——所有读写都经 LocalDevVPN 的回环隧道。
 - **回环隧道**：由 LocalDevVPN 提供并保持连接，ToneZero 不负责打开它。
 - **与 App 配对**：iOS 27+ 可在机上配对（设置 › 开发者模式）；否则用 [iloader](https://github.com/nab138/iloader) 或 [idevice_pair](https://github.com/jkcoxson/idevice_pair) 生成配对文件后导入。
@@ -378,4 +378,4 @@ livecontainer://livecontainer-launch?bundle-name=com.tonezero.app.app&open-url=d
 
 ## 许可与致谢
 
-本工程衍生自 [AirBeep](https://github.com/LinkPass888/AirBeep)（GPL-3.0），保留原始 `LICENSE`。`AirliftFFI` 原生核心基于 [AirCard-iOS](https://github.com/mak5er/AirCard-iOS)（MIT，声明见 [Vendor/AirCard/LICENSE](Vendor/AirCard/LICENSE)）；ToneZero 没有 fork 它——所有改动都是 [scripts/airlift-read-file.patch](scripts/airlift-read-file.patch) 里的增量补丁，发版时由 CI 从固定 commit 重新编译。动态生成本机同规格静音件参考自 [ios-calltone-silence](https://github.com/jiutinglifeng/ios-calltone-silence)。AppIntents、`tonezero://` URL Scheme 与配对码通知的实现改编自 [AirliftSilence-iOS](https://github.com/YiHoooong/AirliftSilence-iOS)（MIT；完整声明见 [Vendor/AirliftSilence-iOS/LICENSE](Vendor/AirliftSilence-iOS/LICENSE)）。对 AirBeep、AirCard、AirliftSilence 与 Placard 贡献者的完整致谢见[技术设计](TECHNICAL_DESIGN_zh-CN.md#许可与致谢)及 App 内 **设置 › 关于与许可**。ToneZero 采用 GPL-3.0 许可，见 [LICENSE](LICENSE)。
+ToneZero 是以 GPL-3.0 发布的独立项目，见 [LICENSE](LICENSE)。其中包含 [hotd0g](https://github.com/lostfnm/hotd0g) 提示音访问 shim（经 [Facet](https://github.com/huami1314/Facet)，两者均为 GPL-3.0，shim 完整源码与许可声明随 App 提供）。`AirliftFFI` 原生核心基于 [AirCard-iOS](https://github.com/mak5er/AirCard-iOS)（MIT，声明见 [Vendor/AirCard/LICENSE](Vendor/AirCard/LICENSE)）；ToneZero 没有 fork 它——所有改动都是 [scripts/airlift-read-file.patch](scripts/airlift-read-file.patch) 里的增量补丁，发版时由 CI 从固定 commit 重新编译。动态生成本机同规格静音件参考自 [ios-calltone-silence](https://github.com/jiutinglifeng/ios-calltone-silence)。AppIntents、`tonezero://` URL Scheme 与配对码通知的实现改编自 [AirliftSilence-iOS](https://github.com/YiHoooong/AirliftSilence-iOS)（MIT；完整声明见 [Vendor/AirliftSilence-iOS/LICENSE](Vendor/AirliftSilence-iOS/LICENSE)）。对 hotd0g、Facet、AirCard、AirliftSilence 与 ios-calltone-silence 贡献者的完整致谢见[技术设计](TECHNICAL_DESIGN_zh-CN.md#许可与致谢)及 App 内 **设置 › 关于与许可**。

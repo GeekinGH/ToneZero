@@ -21,8 +21,10 @@ enum SystemSupport: Equatable {
 }
 
 /// Supported system range follows the airlift AirTraffic sandbox escape:
-/// iOS/iPadOS 18.0 through 27.2 beta 2. Apple closed the escape in 27.2
-/// beta 3 and every release after it.
+/// iOS/iPadOS 18.1 through 27.2 beta 2. iOS 18.0 has no native call
+/// recording — Apple introduced it in 18.1 — so there are no tones to
+/// read or write there. Apple closed the escape in 27.2 beta 3 and every
+/// release after it.
 enum SystemCompatibility {
     /// The 27.2 builds where the escape still works — beta 1 and beta 2, the
     /// range the upstream compatibility tables call "27.2 B2". All of them
@@ -34,7 +36,10 @@ enum SystemCompatibility {
 
     static var support: SystemSupport {
         let version = ProcessInfo.processInfo.operatingSystemVersion
+        // Native call recording — and therefore the disclosure tones — first
+        // shipped in 18.1 (2024-10-28). There is nothing to act on in 18.0.
         if version.majorVersion < 18 { return .knownUnsupported }
+        if version.majorVersion == 18, version.minorVersion < 1 { return .knownUnsupported }
         if version.majorVersion > 27 { return .patched }
         if version.majorVersion == 27, version.minorVersion >= 2 {
             if version.minorVersion == 2, let build = currentBuild, working27_2Builds.contains(build) {
@@ -92,7 +97,7 @@ enum SystemCompatibility {
     }
 
     static var supportedRangeDescription: String {
-        String(localized: "iOS/iPadOS 18.0–27.2 beta 2")
+        String(localized: "iOS/iPadOS 18.1–27.2 beta 2")
     }
 
     /// Short status line shown in Settings next to the current version.
