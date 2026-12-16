@@ -1,3 +1,48 @@
+## v3.0.1
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+This maintenance release follows 3.0.0. It fixes the locked-screen quick-mode
+cache getting stuck after a silence-length change, brings the quick-mode
+readiness line back to Home, and stops paired-channel actions from waiting on
+a loopback tunnel that is not connected. It collects everything from beta.63
+and beta.64.
+
+- **Quick mode recovers after a silence-length change.** Changing the length in
+  Settings regenerated the cached bytes while the manifest still carried the
+  old mode, so the next launch refused every locked-screen Shortcut with
+  `cacheUnavailable` until the cache was deleted. The cache now resolves its
+  configuration on every access, and a mode-only mismatch rebuilds locally from
+  the stored originals (or the bundled assets for the bundled length) with no
+  device read. A missing cache and system, language or generator problems are
+  left for the first full run instead of being rebuilt from an old backup.
+- **Home shows quick-mode readiness again.** An amber "Locked-screen silence
+  not ready" hint (with the specific reason) or a quiet "ready" line appears
+  whenever the cached copy can or cannot be used, and the Home and Settings
+  summaries validate the cached bytes rather than only the manifest, so they
+  cannot say ready while a locked-screen run would refuse.
+- **Paired-channel actions stop at the missing tunnel.** With the paired
+  channel selected and LocalDevVPN disconnected, Home showed its amber tunnel
+  banner but still let Check, Restore, Silence and Back up be tapped; each tap
+  entered the native transport and spent its ~18 s dial budget across seven
+  candidate hosts before reporting `tunnelDown`. The operation layer now
+  resolves Wi-Fi and the loopback tunnel on every call and returns `tunnelDown`
+  before opening a session, Home disables the four actions while the banner is
+  up, and switching to the paired channel in Settings refuses immediately.
+- **The wizard and Pairing setup follow the same rule.** "Connect the device"
+  holds Continue until both rows read Connected and names the missing one; the
+  silence and check buttons wait for the same condition; Pairing setup
+  refreshes its rows when the app becomes active and disables "Check
+  connection" until Wi-Fi and the tunnel are up, answering at once instead of
+  waiting for the 18 s timeout.
+- **No behaviour change on the direct channel.** Wi-Fi and the tunnel are never
+  consulted there; the direct route stays judged by its own probe.
+- **Diagnostics.** `applyCachedSilence` logs `cacheUnavailable:<cause>`, the
+  launch line prints `selected=<live mode>, key=<manifest verdict>`, and a
+  blocked paired action is logged as `route: blocked:tunnelDown` or
+  `select: blocked tunnelDown`.
+
 ## v3.0.0-beta.64 (build 64)
 
 Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
