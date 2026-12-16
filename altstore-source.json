@@ -21,6 +21,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "3.0.1",
+          "buildVersion": "65",
+          "date": "2026-12-16T16:36:17Z",
+          "localizedDescription": "Unsigned build — sign it with your own certificate.\n\nRelease notes: https://github.com/GeekinGH/ToneZero/releases/tag/v3.0.1",
+          "downloadURL": "https://github.com/GeekinGH/ToneZero/releases/download/v3.0.1/ToneZero-v3.0.1-unsigned.ipa",
+          "size": 10636828,
+          "minOSVersion": "18.1"
+        },
+        {
           "version": "3.0.0",
           "buildVersion": "62",
           "date": "2026-12-16T13:11:05Z",
@@ -189,15 +198,6 @@
           "localizedDescription": "Unsigned build — sign it with your own certificate.\n\nRelease notes: https://github.com/GeekinGH/ToneZero/releases/tag/v2.0.3",
           "downloadURL": "https://github.com/GeekinGH/ToneZero/releases/download/v2.0.3/ToneZero-v2.0.3-unsigned.ipa",
           "size": 10260505,
-          "minOSVersion": "18.0"
-        },
-        {
-          "version": "2.0.2",
-          "buildVersion": "19",
-          "date": "2026-11-30T15:31:59Z",
-          "localizedDescription": "Unsigned build — sign it with your own certificate.\n\nRelease notes: https://github.com/GeekinGH/ToneZero/releases/tag/v2.0.2",
-          "downloadURL": "https://github.com/GeekinGH/ToneZero/releases/download/v2.0.2/ToneZero-v2.0.2-unsigned.ipa",
-          "size": 10246670,
           "minOSVersion": "18.0"
         }
       ]
