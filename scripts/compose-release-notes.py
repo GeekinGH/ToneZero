@@ -7,9 +7,14 @@ notes, including a claim that had since been proven wrong. The prose now lives
 in RELEASE_NOTES.md, and this script refuses to publish if that file was not
 brought forward with the tag.
 
-The first line must be exactly `## v<version>`. The trailing
-`<!-- build-info -->` placeholder is replaced with the commit, build time and
-artifact hash, which are only known at build time.
+The first line must be exactly `## v<version>`. Only that first section is
+published: the body stops at the next `## ` heading, so notes kept below it for
+earlier builds (betas, previous releases) never leak into a release. The body
+describes the version being shipped and nothing else.
+
+The build info block (commit, build time, artifact size and hash) is appended
+at the end of the section; a `<!-- build-info -->` placeholder inside the
+section, if present, is replaced instead.
 
 Usage (CI):
     TAG=v2.1.2 GITHUB_SHA=... BUILT=... SIZE=... SHA256=... \
@@ -49,6 +54,18 @@ def check(tag: str, text: str) -> str | None:
     )
 
 
+def first_section(text: str) -> str:
+    """Return the leading `## ` section only, dropping every later one."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip())
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        if lines[i].startswith("## "):
+            end = i
+            break
+    return "\n".join(lines[start:end]).rstrip() + "\n"
+
+
 def main() -> int:
     text = NOTES.read_text(encoding="utf-8")
 
@@ -81,14 +98,17 @@ def main() -> int:
         f"- Built (UTC): {os.environ['BUILT']}\n"
         f"- ToneZero: {os.environ['SIZE']} bytes, SHA-256 `{os.environ['SHA256']}`"
     )
-    if PLACEHOLDER not in text:
-        print(f"{PLACEHOLDER} is missing from RELEASE_NOTES.md", file=sys.stderr)
-        return 1
 
-    body = text.replace(PLACEHOLDER, info).rstrip() + "\n"
+    section = first_section(text)
+    if PLACEHOLDER in section:
+        body = section.replace(PLACEHOLDER, info)
+    else:
+        body = section + "\n" + info
+    body = body.rstrip() + "\n"
+
     out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "release-notes.md"
     out.write_text(body, encoding="utf-8")
-    print(f"wrote {out} for {tag}")
+    print(f"wrote {out} for {tag} ({len(body)} chars, first section only)")
     return 0
 
 
