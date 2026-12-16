@@ -1,3 +1,60 @@
+## v3.0.0
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+ToneZero 3.0 is the dual-channel release: a direct write that needs no pairing
+or tunnel wherever the device allows it, the paired channel kept for the iOS
+releases that still permit it, and a rebuilt "deep sea" interface around the
+status console. It collects everything from beta.52 through beta.62.
+
+- **Two channels, chosen by a real test.** The wizard probes the **direct
+  channel** (hotd0g through `siriactionsd`) with a real read/write/check,
+  remembers the working route, and only prepares the **paired channel**
+  (Airlift pairing file + LocalDevVPN loopback tunnel) when the direct probe
+  fails or the paired route is chosen on purpose. The direct channel has **no
+  iOS version gate** — only the probe decides. The paired channel keeps its
+  iOS/iPadOS 18.1 – 27.2 beta 2 window (27.2 beta 3 and later have AirTraffic
+  closed). Certificate, Bundle ID (`com.tonezero.app`), direct-carrier
+  discovery and named failure codes with localized next steps are covered by
+  the beta.52–53 notes below.
+- **A wizard that follows the route.** Welcome → silence length → test the
+  direct channel → (paired only) Wi-Fi and loopback tunnel → pairing → apply
+  silence → done. The direct route is five steps and never shows "Connect the
+  device" or pairing; going back to the test recalculates the plan. The
+  silence-length choice is shared through `ToneScreenModel`, so a choice made
+  in the wizard is reflected in Settings immediately, and the wizard's lock
+  choice is applied right after the write.
+- **Deep-sea redesign.** Dark navy canvas and panels, azure/cyan signal,
+  indigo for the paired route, amber caution, rounded type, hairline cards,
+  and a status console on Home with a tick-ring dial, status eyebrow, lock
+  block and "Good to know" notes. The TONEZERO wordmark carries a seamless
+  ripple of three cyan-edged crests across the whole word (including the final
+  O); buttons stay still with a static hairline and press scale only. Real
+  silence writes, locks and unlocks play one-shot firefly scenes — ripples and
+  rising fireflies for silence, an amber spiral for lock, cyan outward burst
+  for unlock — all skipped under Reduce Motion, with a Motion effects row in
+  Settings › System compatibility that shows whether the system is holding
+  motion still.
+- **Accurate limits, clearer labels.** The "Good to know" card and welcome
+  step state that the three "du… du… du…" countdown beeps, the short "dang"
+  start tone and the periodic tone during a long call come from the read-only
+  system volume and cannot be removed (keep a single recording to roughly four
+  minutes or less to avoid the periodic tone). Home's lock chip reads "Lock
+  now" / "Unlock" (上锁 / 解锁) so it no longer contradicts "Tone files not
+  locked" beside it.
+- **Data and migration.** Pairing records and the status journal live in
+  `Application Support/ToneZero` (file-protected, excluded from device
+  backups); original-tone backups stay in the visible
+  `Documents/ToneZeroBackups`, which also serves as the direct channel's
+  LocalStorage carrier. 2.x and pre-build-50 layouts migrate once on first
+  launch without pushing an already finished setup back through the wizard.
+- **Last polish (builds 61–62).** Change log row, primary and secondary
+  buttons share one 56 pt height; paired-channel status shows no trailing full
+  stop; the wizard's progress card sits under the step indicator instead of
+  over the Apply silence button, and the apply-silence step is compact enough
+  that the closing test-call hint is visible without scrolling.
+
 ## v3.0.0-beta.62 (build 62)
 
 Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
