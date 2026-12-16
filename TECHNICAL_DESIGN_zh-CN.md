@@ -22,12 +22,12 @@ ToneZero 起于一次失败的录音。用 AirBeep 静音后，它报告成功�
 
 ToneZero 保留 AirBeep 的机上配对／隧道／容器访问管线（AirTraffic + Airlift），替换提示音核心。主要组成：
 
-- **向导／首页 UI**：五步首次使用向导、状态行、主次操作、变更记录，以及一行「锁屏运行能不能成」的就绪提示。
-- **就绪层**：Wi-Fi 与回环隧道检查、真实隧道探测、阶段与进度提示。
-- **提示音服务**：备份、静音、恢复、检查；静音有两条路径，按 App 是否在前台分流。
+- **向导／首页 UI**：引导式首次使用向导（选静音时长 → 直写探测 → 可选的 Wi-Fi/隧道检查 → 可选配对 → 应用静音 → 检查）、带设备真实锁定状态的状态行、主次操作、瞬时成功提示、持续显示直到关闭的失败指引、变更记录，以及一行「锁屏运行能不能成」的就绪提示。设置页在「当前通道」一行直接选择通道，并按通道能力隐藏不适用项。
+- **就绪层**：配对通道的 Wi-Fi 与回环隧道检查、直写通道探测、阶段与进度提示。
+- **提示音服务**：按记住的通道（直写或配对）执行备份、静音、恢复、检查；静音有两条路径，按 App 是否在前台分流。
 - **静音缓存**：上一次运行写下去的那几个文件本体，存放在 `Application Support/ToneZeroSilenceCache`，让后台运行不必读原件。
 - **音频引擎**：规格探测、静音生成、波形解码与峰值测量。
-- **备份存储**：`Documents/ToneZeroBackups`，兼容 `AirBeepBackups` 迁移。
+- **备份存储**：`Documents/ToneZeroBackups`，在「文件」中可见；配对记录与状态日志放在私有的 `Application Support/ToneZero`。
 - **运行日志**：内存环形缓冲、可选磁盘镜像、App 内查看与导出、PIN 打码。
 
 ```mermaid
@@ -116,6 +116,38 @@ flowchart TB
 缓存写入永远不会让一次已经在设备上成功的静音变成失败：`cacheSilence` 只记日志然后返回。反过来，某个槽位没有静音件时会整体放弃保存，因为残缺缓存会让一个提示音仍然有声，却对外报告成功。
 
 还要明确快速模式**不做**什么：它不回读结果，所以它报告的是「已写入」而不是「已确认」。`ToneZeroStatusStore.noteApplied(readBack: false)` 记录这个区别，状态行在跑一次检查之前一直显示「未确认」。这也是缓存从不比对原件哈希的原因——`sourceHash` 只是诊断字段，比对它需要读设备，而读正是后台运行做不到的事。
+
+### 2.3 双通道（3.0）
+
+`Hotd0gAdapter`（直写通道）与 `AirliftAdapter`（配对通道）实现同一个 `ToneAccess` 端口，用例层不知道当前走的是哪一条。通道选择在首次向导内完成（以及设置里的显式操作）：`ChannelDetection` / `SelectChannel` 先让直写适配器做一次真实的**连接 → 读取必需提示音**探测（只读，不写入任何内容）；只有探测通过才选中直写通道，否则仅在配对通道的系统窗口仍然开放时引导配对；记住的路线供之后的操作直接使用，不再重复探测。
+
+- **直写通道不按版本号分流。** 直写适配器没有系统版本门禁，只由机上实时探测决定。版本窗口只属于**配对通道（Airlift/AirTraffic）**：iOS/iPadOS 18.1–27.2 beta 2。在此之后记住的配对通道路由会以 `pairedChannelClosed` 失败（写入、校验与快捷指令共用同一道路由守卫），而直写通道只要探测通过就照常工作。失败由探测实际观察到的原因命名，而不是一张版本表。
+- **规范化失败码。** `Hotd0gCallResult.failureReason` 直接透传 C shim 的 `reason` 字段，不再解析英文 detail 文本：`signatureMismatch`、`carrierMissing`、`libraryRefused`、`serviceUnavailable`、`serviceStuck`、`originalMissing`、`readFailed`、`grantDenied`。`ChannelDetection` / `SelectChannel` 原样透传这些码，未知原因保留 `probeUnavailable:` 前缀。向导、首页与设置据此显示本地化的说明与下一步。
+- **就绪靠实测，不靠假设。** 每次显式探测前 `hd_reset_carrier()` 清空载体缓存。查找失败不缓存，所以打开 iCloud Drive 或让文件 App 出现备份目录后重新检测会立即生效；只有成功的载体才会被缓存。
+- **从配对返回后自动完成切换（build 56）。** 用户请求切换配对通道后关闭配对页时，只要配对文件已经存在且当前记住的路由还不是配对通道，设置页就会立即重新探测并切换，不需要再选一次。直写通道最近一次探测结论（`ready` 或失败码）保存在 `ToneZeroDirectProbe` 中，这样即使记住的路由后来切到配对通道，系统兼容性面板也仍能报告向导看到的结果；`resetRoute()` 会清除它。
+- **配对传输每次会话前重新注入主机（build 55）。** 2.1.6 的旧服务层在每次 Airlift 操作前都会调用 `NetworkStatus.syncTargetHostsToAirlift()`；3.0 重构把这些调用搬进包层时丢掉了，导致 Wi‑Fi 网段或回环隧道变化后 Rust 内核仍使用构建时的默认拨号目标——配对读取会在任何隧道日志出现之前就失败（真机手动切换配对通道时实测到）。现在 `AirliftAdapter` 接受 `prepare` 钩子，在每次 `read` / `write` 开始时调用，`AppComposition` 将其接到 `NetworkStatus.syncTargetHostsToAirlift()`（回环设置的保存/重置与配对连接检查也会调用）。`AirliftDiagnostics` 把原生错误字符串写进导出的 App 日志；`SelectChannel` 将读取时捕获的 `ToneError` 映射回规范失败码（`tunnelDown`、`needsPairing`、`fileLocked`、`unrecognizedResponse`、`channelPatched` 等），不再一律折叠成 `readFailed`；`AirliftCallResult.classify` 把 `channelPatched` 留给真正的系统拦截，未归类回复改用 `unrecognizedResponse`。设置页据此显示具体原因，并提供「打开配对设置」/「回环设置」快捷按钮。
+
+**存储布局。** 配对记录（`aircard_pairing.plist`）与状态日志（`ToneZeroStatus.json`）放在私有的 `Application Support/ToneZero` 目录，带 `completeUntilFirstUserAuthentication` 文件保护并排除出设备备份。只有原始提示音备份放在 `Documents/ToneZeroBackups`；它在「文件」里刻意可见（`UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`，且不含 `CFBundleDocumentTypes`），因为里面只是系统提示音的副本，同时这份暴露让直写通道在 iCloud Drive 关闭时能拿到 LocalStorage 的 FileProvider 载体。
+
+**一次性迁移。** 2.x 与 build 50 之前的 3.0 beta 都把配对与状态放在 `Documents`。首次启动时 `ToneStorage.migrateLegacyLayoutIfNeeded()` 把 `aircard_pairing.plist` / `airlift_pairing.plist` 与 `ToneZeroStatus.json` 迁入私有目录，只有目标已安全写入后才删除 Documents 旧副本（空文件或损坏文件不删源），`Documents/ToneZeroBackups` 原样留在原地。私有目录里的 `.layout-v3-migrated` 标记记录迁移已跑过；它独立于引导完成标记，所以已经完成向导的早期 3.0 beta 仍会迁移数据，但不会被强制重新走向导。build 50/51 的布局不做单独兼容迁移。
+
+### 2.4 向导流程与界面状态（build 53–62）
+
+**向导按实际步骤动态推进。** 步骤为：欢迎 → 选静音时长 → 直写探测 → 环境检查（Wi-Fi 与回环隧道）→ 配对 → 应用静音 → 检查/完成。build 60 把探测放到环境检查之前：直写测试不需要 Wi-Fi 或隧道，所以只有在直写失败且配对通道可用、或用户在探测步骤主动选择配对通道时，才插入环境检查步骤（包括从 2.x 沿用已有配对记录的情况：先确认隧道，再直接沿用配对通道并跳过配对页）。进度只统计本次真正适用的步骤：直写通道共 5 步（`welcome, silenceMode, detection, silence, done`），需要配对通道时 7 步（`plannedSteps` 用 `usesEnvironmentStep` 过滤 `.environment`、用 `usesPairingStep` 过滤 `.pairing`）。返回探测步骤时会清掉这两个标志，下一次点「继续」重新计算路线。返回仍使用真实历史，所以直写路线从最后一步返回时回到「应用静音」，绝不会跳到被跳过的连接设备或配对页。探测步骤只读；只有**应用静音**步骤会写入，成功前「继续」保持禁用。最后的检查按钮不再受系统版本禁用。没有任何可用通道时，最后一页会解释该状态，而不是显示「全部设置完成」。
+
+**向导里的选择（build 56）。** 当直写探测成功且配对通道窗口仍开放时，检测步骤会显示「直写通道 / 配对通道」单选卡片（默认仍选直写），这样不必等直写失败也能测试配对通道的向导流程；选配对时先进入 Wi-Fi/隧道检查，若没有配对文件再进入配对步骤，已有配对文件则检查隧道后直接沿用配对通道、不再配对。直写通道的「应用静音」步骤还会提供「应用静音后锁定提示音文件」开关；应用成功后向导会按选择锁定或解锁，并在锁定失败时就地说明。
+
+**设置页在「当前通道」原地切换。** 「当前通道」一行本身就是下拉选择器，在直写通道与配对通道（互斥二选一）之间切换，不再在「自动检测通道」下面并列两个看起来像额外功能的按钮。选中另一条通道会先弹出确认，再只读探测；结果就地显示在通道区（成功几秒后淡出，失败保留并给出下一步；缺少配对文件或隧道时提供「打开配对设置」按钮）。配对设置、回环设置和分享配对文件只在当前通道为配对通道（或尚未选择通道）时显示；当前为直写通道时隐藏，并用一行说明它们只属于配对通道。超出配对通道系统窗口时，下拉里的配对通道选项置灰并说明原因。`ToneOperations` 仍然守卫每一次写入、校验、恢复与快捷指令入口：关闭版本上记住的配对通道路由返回 `pairedChannelClosed`，直写通道永不因版本被拒。 从**配对设置**里带着配对文件返回而当前记住的不是配对通道时，会自动完成刚才的切换，不需要再选一次。**系统兼容性**面板显示当前设备、直写通道最近一次机上结论（`ToneZeroDirectProbe`：可用 / 不可用并显示原因 / 尚未测试）、hotd0g 的上游测试范围（iOS 15.0–27.3 RC；ToneZero 不按版本号拦截，更新的版本仍可能兼容）以及配对通道窗口；配对通道的值不再重复「配对通道：」，因为行标题已经写明了。
+
+**首页锁定状态与结果反馈。** 状态卡始终用图标加文字显示当前通路的真实锁定状态：直写通道显示「提示音文件已锁定」/「提示音文件未锁定」，配对通道显示「配对通道不支持锁定」。每次操作后（包括恢复会保持解锁）都会重新读取锁定镜像。成功与校验结果改为首页**顶部**的短暂提示（原先在底部，容易错过），3 秒后自动消失，没有「好/OK」按钮；只有失败保留为可关闭的内联横幅。全局结果不再出现在设置页顶部，向导也在显示自身结果后清除共享提示。直写通道的锁定块还始终带一条警示图标提示：卸载前先解锁（锁定的提示音会保持静音，iOS 无法重建）；并有一个 **锁定 / 解锁** 按钮直接在首页切换提示音文件的锁定状态（通过 `ToneScreenModel.setToneLock`，锁定前先确认，两个方向都有忙碌反馈和短暂结果提示）。「设置」入口改为顶部那一行里与通道胶囊、检测按钮同样式的胶囊按钮。**过程反馈（build 55）：** 忙碌提示不再是按钮上方插入的横幅（直写通道太快，会闪一下并把整页顶得跳动）。它改为覆盖在按钮区上的进度层，且 `ToneScreenModel.perform` 在操作完成后至少保持 550 ms 的忙碌状态再发布结果，让进度淡入与状态卡的交接可读。
+
+**静音时长共享状态与弹层刷新（build 61）。** 选中的静音时长改由 `ToneScreenModel.silenceMode`（`@Published`，在 `refresh()` 中从 `SilenceDuration.mode` 同步）持有。设置页不再保留自己的 `selectedMode` `@State`，而是读取发布值并调用 `selectSilenceMode(_:)`——写入 `UserDefaults`、立即发布并运行 `followSettings()`。向导在离开静音时长步骤和 `finish()` 时也调用同一方法，所以从设置页内打开的向导改选档位后，设置页立刻更新；此前设置页会一直显示旧档位直到重启 App，因为被 sheet 盖住的页面不会再次触发 `onAppear`。关闭向导或设置页时还会重新读取配对文件、导出 URL、备份/缓存与锁定状态。
+
+**应用静音步骤的进度位置与紧凑布局（build 62）。** 向导进行中卡片原本位于滚动区与底部「上一步 / 继续」之间：卡片出现时从下方挤压 ScrollView，「应用静音」按钮被裁切，看起来像浮在按钮上的进度条。现在 `busyCard` 移到 `progress` 之下紧贴「Step 4 of 5」，顶部随时可见且不再遮挡按钮；检测步骤与静音步骤里各自的内联进度行已删除，卡片在检测时直接显示「正在测试直写通道…」。静音步骤改为更紧凑的排版：整体间距从 14 降到 10 pt，备份卡与锁定卡内边距 18 → 12 pt，锁定图标块 34 → 28 pt，锁定卡内部间距 12 → 6 pt；锁定提示原先含一个空行（`\n\n`）而在中英文都多占一行，现改为同一段文字。这样无论是未操作、应用成功（出现「录音提示音已静音。」）还是操作进行中，底部的「最后一步可以打一通简短的测试电话…」提示都无需下拉即可看到。
+
+**设计文档随需求同步。** 通道规则、向导步骤或界面行为发生变化时，同一轮修改同时更新两份 README、两份 TECHNICAL_DESIGN 和 `RELEASE_NOTES.md`。
+
+**视觉语言（build 54–62）。** 界面不再沿用 AirBeep 那种系统分组列表观感。`ToneDesign.swift` 定义了从 App 图标提取的色板，build 56 把其中的深色夜航版本作为唯一配色：深海军蓝底与面板、电光蓝/青色信号色、配对通道路线用靛紫、警示用琥珀/危险红，圆体排版、细描边卡片面板、图标块、带图标的提示，以及带按压反馈的按钮（0.97 缩放、0.16 秒 ease-out、禁用时压暗）。`ToneDesign.dynamic` 始终返回深色令牌；Info.plist 的 `UIUserInterfaceStyle = Dark` 与根视图的 `.preferredColorScheme(.dark)` 让系统控件、弹窗和提示在手机浅色模式下也保持深色。共享 `ToneBackdrop` 只保留顶部柔和蓝青渐变（build 54 的两道细弧已删除——看起来像屏幕上的毛发）。**动效（build 57–58）：** 首页隐藏导航栏，品牌字标移入页面顶部成为 `ToneWordmark`——27 pt 的紧凑 TONEZERO（按 build 58 反馈不再放大，反而略微收小），字母背后有一层 4 秒周期明暗的信号色柔光，一道白色亮芯、青色描边、宽 70% 字宽的高光由任务循环驱动约每 3.6 秒扫过一次、两端各停 0.65 秒，开头信号圆点每 2.4 秒外扩一圈。`ToneFireflyBorder` 取代 `TonePrimaryButton` 与填充 `ToneChipButton` 上静止的亮线，改为分层修剪描边：光晕（模糊、+3.2 pt）、渐淡尾迹、白色中段与加粗的白色亮头帽（两层阴影），覆盖 30% 周长，每 3.2 秒绕一圈（胶囊按钮 3.0 秒）；`TonePrimaryButton` 的外发光也以同一周期在 22%–46% 透明度之间呼吸。`ToneBackdrop` 顶部光晕在 70%–100% 之间呼吸。**场景彩蛋（build 58）：** `ToneScreenModel` 在真正成功时发布一次性 `ToneMotionCue`（`.silence` 只对应真实写入码 `silenced` / `silencedQuick` / `rebuiltAtNewLength`，绝不包括「已静音」；`.lock` / `.unlock` 在锁定切换成功时发布）。`ToneFireflyRitual` 用 Canvas 叠加层按 cue 播放对应场景并在时长结束后自动移除：`.silence` 从刻度环外扩两圈涟漪，同时 12 颗青白萤火以正弦摇摆上升，持续 2.6 秒；`.lock` 12 颗琥珀色萤火沿螺旋路径收向锁图标、外圈光环收拢并在末尾短促闪光；`.unlock` 12 颗青色萤火在扩散光环中四散飞出（两者各 1.6 秒）。粒子参数由下标的确定性哈希得出，状态里不存数组，各帧一致。开启 `accessibilityReduceMotion` 时，其余动效退回静止字标 / 静态高光 / 满强度光晕，场景完全不播放，只由顶部提示确认。首页围绕状态控制台重做：刻度环 `ToneDial`、状态眉标（需要处理 / 需要复查 / 已确认 / 已应用 / 原始 / 尚未开始）、锁定块（含卸载前解锁提醒与首页直接锁定/解锁），以及「须知」卡片——其中静音说明为「默认与各自原始提示音等长，也可在设置里改选更短长度」。锁定那一行的操作按钮在未锁定时显示「上锁」、已锁定时显示「解锁」（build 58：原来未锁定时写「锁定」，与左边的「提示音文件未锁定」并排读起来矛盾；确认弹窗按钮同步改为「上锁」，弹窗标题中文改为「给提示音文件上锁？」，「Lock / Lock now」英文分别保留为标题与按钮）。同一张卡片以及全新安装的欢迎步骤还恢复了 2.x 的说明并在 build 58 校正为：录音开头那三声「嘟。。嘟。。嘟。。」计时音和一声「当」开始音，以及长通话中途周期性响起的计时音，都由 iOS 从只读系统分区播放，无法去除，并提示把单次录音控制在约 4 分钟以内可避开周期性计时音。向导的欢迎与完成文案改为明确说静音的是人声告知，不再称「beeps」，避免与限制说明矛盾。「设置」入口是顶部那一行里的胶囊按钮，与通道胶囊和「检测」按钮同样式。首页与设置里的长说明按语义分成多段。设置页与向导改为由细描边面板组成的滚动页，而非 `List`/`Form` 分组；三档静音时长用单选卡片，向导进度改为分段条。次级页面隐藏系统列表背景并使用同一背景与色调。**build 59——动效真正跑起来，并且状态可见。** build 57–58 的流光其实从没动过：`ToneFireflyBorder` 把 `phase` 状态从 0 动画到 1，各层修剪值经取模环绕后首尾完全相同，SwiftUI 在相同的起止值之间插值，结果静止——对模拟器帧做像素差分可见按钮区域毫无变化。现改为 `TimelineView(.animation(minimumInterval: 1/30))` 逐帧重算环绕相位，间隔截图确认亮头真正沿按钮边缘移动。为区分「手机不支持动态」和「系统开关打开」，设置 › 系统兼容性新增「动态效果」一行读取 `accessibilityReduceMotion`（「完整动效」/「已被系统减弱」，后者用琥珀色并附提示指明 设置 › 辅助功能 › 动态效果 › 减弱动态效果 的关闭路径）；首页每次启动通过 `UIAccessibility.isReduceMotionEnabled` 在运行时日志记录 `motion: system reduceMotion=on|off`。**build 60——字标动效更平静、按钮静止、向导顺序校正。** 字标高光此前只到字中段就结束（build 57–59）：`.overlay` 直接给移动渐变加遮罩，遮罩文字被居中在 70% 宽的光带上，而不是对齐整个字标。`ToneWordmark` 现改为无缝循环的三道细波纹光带（`ripplePattern`：透明 → signalBright → 白 → signalBright → 透明，平铺两份），由 `TimelineView`（`minimumInterval: 1/30`，一圈 5.2 秒）逐帧驱动，放在固定字宽并裁剪的容器内，再以字标文字 `mask(alignment: .leading)` 按字宽精确遮罩，因此每道波纹都会照亮全部字母、包括最后一个 O。基础字色被压暗（ink 0.66 → 0.40），让波纹呈现为光拂过字面。`TonePrimaryButton` 与填充 `ToneChipButton` 上的旋转 `ToneFireflyBorder` 已删除（转得过快、亮头过粗，看起来像转动的灯），恢复为静态白色亮边与稳定阴影，仅保留按压缩放反馈；一次性的静音/上锁/解锁场景 `ToneFireflyRitual` 保留。向导改为先测试直写通道，只为配对路线展示连接设备步骤（见 2.4）；该页提示写明直写通道不需要 Wi-Fi 或隧道、会直接跳过此步。**build 61——对齐与文案清理。** 首页「变更记录」卡片原来使用 `ToneCard` 的 18 pt 内边距，整体 70 pt 高，明显高于 56 / 52 pt 的操作按钮。`ToneCard` 新增 `padding` 参数；「变更记录」用 11 pt 内边距包住 34 pt 行高得到 56 pt，同时 `ToneSecondaryButton` 从 52 提高到 56 pt，使主按钮、次按钮与记录卡片同高。设置 › 系统兼容性的配对通道状态显示「在支持范围内 — 可用」，末尾不加句号。「减弱动态效果」提示不再提到已删除的按钮流光边。文案与图标更新已在两份词条中同步（各 584 条）。**build 62——静音步骤的进度卡与布局。** 向导的进行中卡片从滚动区下方移到步骤进度条之下（紧贴「Step 4 of 5」），不再挤压 ScrollView 或遮挡「应用静音」按钮；检测与静音步骤里的重复内联进度行删除。静音步骤压缩间距（14 → 10 pt）、备份与锁定卡内边距（18 → 12 pt）、锁定图标块（34 → 28 pt）和卡片内间距（12 → 6 pt），锁定提示去掉空行改为单段落，底部的测试通话提示在空闲、已应用与进行中三种状态都完整可见。
 
 ## 3. 音频处理
 
@@ -230,7 +262,7 @@ iOS 26.4 起，旧式 Lockdown 回环连接还受实际 Wi-Fi 网段限制。Loc
 
 <a id="已被修复的版本"></a>
 
-### 5.5 iOS 27.2 beta 3 及之后：通道已被 Apple 关闭
+### 5.5 iOS 27.2 beta 3 及之后：配对（AirTraffic）通道被 Apple 关闭
 
 Airlift 能写到 Media 之外，靠的是三个串起来的移动：把一个**相对符号链接**放进压缩包，第一个 Book 移动把它落到 Media 下（此时同一相对路径指向真实目录），第二个移动让载荷顺着这个链接落到 Media 之外，第三个移动把文件搬回 Media 供 AFC 读取。目的地检查只比对字符串前缀 `/var/mobile/Media/`，不解析链接最终指向。
 
@@ -239,24 +271,44 @@ iOS 27.2 **beta 1（24B5084k）与 beta 2（24B5089g）仍然可用**；从 beta
 - `com.apple.streaming_zip_conduit` 要求链接**解析在解压根内部**——`../../../var/mobile/...` 会被实体化为普通目录，绝对目标直接被拒，根级条目连一级上级都不给；`MAKE_LINK` 在 `afc` 与 `house_arrest` 上都返回不支持，所以也无法自行创建链接。
 - 目的地先 `standardize` 再校验前缀，解析到 Media 之外的**直接返回、不移动、不报错**。
 
-后果分两半，而两半对我们都不利：
+后果分两半，都落在配对通道上：
 
 - **写入**：静音写入、恢复写入、以及读取后的"放回"都走这条链接通道，全部失效。更糟的是 `ATHostConnectionSendAssetCompleted` 没有逐个资产的结果，只检查错误的调用方会拿到"成功"——写入失败是静默的。
 - **读取**：读取本质是"搬出—读取—写回"。搬出走的是另一处缺口（源路径允许带 `..`）。搬出若仍可用，文件就会停在 Media 里，而写回必然失败；若搬出也失效，中途失败同样可能留下已搬走的文件。两种情况下都在损失一个提示音。
 
-因此 ToneZero 在这些版本上**拒绝一切设备操作，包括读取**：`SystemCompatibility.support` 返回 `.patched`，`prepareForOperation()` 与试听读取在任何网络检查之前直接返回，首页显示红色卡片且没有"仍然尝试"，向导的步骤按钮同时禁用。27.2 beta 2 不在此列，全部操作照常可用。
+**这个补丁只影响配对通道。** 直写通道（hotd0g）经 `siriactionsd`，不走 AirTraffic，因此没有系统版本门禁：在 27.2 beta 3 及之后（包括 27.3 与更新的 beta）只要机上探测通过就仍可用。`SystemCompatibility.support` 因此只描述**配对通道的系统窗口**（18.1–27.2 beta 2 为 `.supported`，27.2 beta 3 起为 `.patched`，18.1 之前为 `.knownUnsupported`）。判定用构建号（`kern.osversion`）：只有精确等于 `24B5084k`（beta 1）或 `24B5089g`（beta 2）才在 27.2 上打开配对窗口。结果：
 
-版本号在这里帮不上忙：27.2 beta 1、beta 2、beta 3、正式版与 27.2.1 都向 `ProcessInfo` 报告 `27.2.0`。判定改用构建号（`kern.osversion`）：精确等于 `24B5084k`（beta 1）或 `24B5089g`（beta 2）才返回 `.supported`，其余 27.2 构建号一律 `.patched`。构建号同时也是日志与问题报告里的关键字段，启动时记录一次。
+- 关闭版本上已记住的**配对**通道路由会在启动任何设备会话前以 `pairedChannelClosed` 被拒——写入、恢复、校验、锁定刷新与快捷指令都经过同一道路由守卫。首页只在记住的是配对通道时显示配对通道警告；设置页禁用配对选项；`needsAirliftSetup` 为 false 时向导不再引导配对。文件保持原样。
+- 已记住的**直写**通道路由永不被版本判定拦截；它自己的失败码（`signatureMismatch`、`carrierMissing` 等）会说明实际原因。
 
-**唯一的恢复路径**：改一次系统语言（设置 › 通用 › 语言与地区），iOS 会自己重建这些提示音文件。这条路径不经过任何漏洞，因此在补丁版上依然有效。
+**恢复路径：** 改一次系统语言（设置 › 通用 › 语言与地区）会让 iOS 自己重建提示音，不经过任何漏洞，在关闭配对通道的版本上仍然有效；如果直写通道探测通过，ToneZero 正常的恢复流程同样可用。
 
 证据来源：上游 [airlift #11](https://github.com/0xjohnnydev/airlift/issues/11)（27.2 / 24B119，两人独立复现并经第三方更正定位到 `streaming_zip_conduit`），以及 AirCard-iOS 的兼容表与 issue #90、#93、#95。
+
+### 5.6 直写通道：签名、载体与失败原因
+
+直写通道经 `com.apple.siri.VoiceShortcuts.xpc` 与 `siriactionsd` 通信。在读写文件之前，它需要两样东西。
+
+**签名匹配。** 服务校验调用方签名里的 `application-identifier`。`Hotd0gShim` 用 `SecCodeCopySelf` / `SecCodeCopySigningInformation` 读取代码签名，entitlement 缺失时回退到 signing identifier，再与已安装的 Bundle ID 比对。通配符（`*`、`.*`）、前后缀不匹配或被改写的标识，都会在**任何载体或文件操作之前**以 `signatureMismatch` 失败。起作用的只是签名标识与 Bundle ID 是否一致，不是证书类型：免费 Apple ID、付费开发证书、Ad-Hoc 描述文件都能用。默认写成 `app.xxx.yyy` 的工具必须打开匹配描述文件标识的选项；App 会在向导和首页错误文案里说明这一点。ToneZero 不申请 Siri entitlement，也不使用 App Group。
+
+**载体。** hotd0g 需要一份带 `0x2070` 记录的 FileProvider 书签，且记录路径以 `fp:/` 开头（`fpid` 形如 `fp:/blob/provider/domain/item`），它借此向 provider 借用 HMAC blob。`FindCarrier` 按以下顺序查找：
+
+1. App 自身的 `Documents` 目录（LocalStorage；备份目录让它出现在「文件」里）；
+2. iCloud Drive（`CloudDocs`）；
+3. `Mobile Documents` 下除 CloudDocs 外的非隐藏子目录；
+4. 共享 App Group 容器里的 `File Provider Storage` 及其一级子目录。
+
+只有 `0x2070` 记录能解析成至少四段的 `fp:/` 路径时才采用该载体。旧的合成 blob 回退已删除：伪造的 blob 会被服务拒绝，只会掩盖真正的失败。查找失败不缓存；成功则缓存书签，直到显式探测前的 `hd_reset_carrier()` 将其清除。没有任何可用载体时报 `carrierMissing`，所以文案会指向 iCloud Drive 和「文件」里的 **我的 iPhone › ToneZero › ToneZeroBackups**。
+
+**失败分类。** 除上述两类外，shim 还会报 `libraryRefused`（提示音目录或文件打开被拒）、`serviceUnavailable`（XPC 中断或错误 4097，含服务不存在）、`serviceStuck`（服务返回 POSIX `EPERM` / 错误 1）、`originalMissing`（必需提示音返回 `ENOENT`）、`readFailed` 与 `grantDenied`。C 层在 `detail` 之外同时设置 `reason`；Swift 优先读 `reason`，仅对旧 shim 回退到 stage/errno 解析。
+
+**明确不用。** `blobswap` 能为任意 Bundle ID 的消费方签发 sandbox token，但 v1.1 只覆盖 `targetPaths[0]`（Containers/Data/Application），不覆盖 Library；ToneZero 既不消费它，也不内置签发助手。`worse_query`（近期 beta 上文件管理器使用的 App Group 路线）同样不用：ToneZero 不申请 App Group，也不占用那类工具的定位。
 
 ## 6. 备份与写入闸门
 
 ### 6.1 备份存储
 
-备份位于 `Documents/ToneZeroBackups`。旧的 `AirBeepBackups` 目录在首次启动时自动迁移。备份会被保留，正常提示音操作不会覆盖它。
+备份位于 `Documents/ToneZeroBackups`，正常提示音操作不会覆盖它。配对记录与状态日志不在这里——它们在私有的 `Application Support/ToneZero` 目录（见 2.3）。
 
 只有**波形上真有声音**的文件才会被存为原件。已经静音的提示音不会被当成原件，所以以后恢复不会把静音写回去。备份、恢复和“无原件可备份”的判断都直接测波形，不先生成对照静音；这样即使某个语言的资产用了生成器尚未支持的格式，备份和恢复也不会被挡住。
 

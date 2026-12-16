@@ -92,7 +92,7 @@ final class Hotd0gAdapterTests: XCTestCase {
         let bridge = FakeBridge(connectResult: .init(ok: false, stage: "connect", detail: "down"))
         let adapter = Hotd0gAdapter(bridge: bridge)
         let result = await adapter.probe()
-        XCTAssertEqual(result, .unavailable(reason: "connect"))
+        XCTAssertEqual(result, .unavailable(reason: "serviceUnavailable"))
     }
 
     func testProbeReadFailureIsUnavailable() async {
@@ -102,7 +102,7 @@ final class Hotd0gAdapterTests: XCTestCase {
         guard case .unavailable(let reason) = result else {
             return XCTFail("expected unavailable, got \(result)")
         }
-        XCTAssertEqual(reason, "open")
+        XCTAssertEqual(reason, "readFailed")
         XCTAssertEqual(bridge.readPaths, ["/probe/file"])
     }
 
@@ -121,6 +121,85 @@ final class Hotd0gAdapterTests: XCTestCase {
         let adapter = Hotd0gAdapter(bridge: bridge)
         let result = await adapter.probe()
         XCTAssertEqual(result, .ready)
+    }
+
+    func testProbePassesThroughCarrierMissing() async {
+        let bridge = FakeBridge(readResult: .init(
+            ok: false, stage: "grant", detail: "no carrier", reason: "carrierMissing"
+        ))
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        let result = await adapter.probe()
+        XCTAssertEqual(result, .unavailable(reason: "carrierMissing"))
+    }
+
+    func testProbePassesThroughLibraryRefused() async {
+        let bridge = FakeBridge(readResult: .init(
+            ok: false, stage: "grant", detail: "denied", reason: "libraryRefused"
+        ))
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        let result = await adapter.probe()
+        XCTAssertEqual(result, .unavailable(reason: "libraryRefused"))
+    }
+
+    func testProbePassesThroughServiceFailureReasons() async {
+        for reason in ["serviceUnavailable", "serviceStuck", "originalMissing", "grantDenied"] {
+            let bridge = FakeBridge(readResult: .init(
+                ok: false, stage: "resolve", detail: "x", reason: reason
+            ))
+            let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+            let result = await adapter.probe()
+            XCTAssertEqual(result, .unavailable(reason: reason), "reason \(reason)")
+        }
+    }
+
+    func testProbeResetsCarrierBeforeSearchingAgain() async {
+        let bridge = FakeBridge()
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        _ = await adapter.probe()
+        XCTAssertEqual(bridge.resetCount, 1, "each explicit probe drops a stale carrier")
+    }
+
+    func testProbeDoesNotResetCarrierOnSignatureMismatch() async {
+        let bridge = FakeBridge(signingMismatch: true)
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        _ = await adapter.probe()
+        XCTAssertEqual(bridge.resetCount, 0, "nothing to search when the signature is wrong")
+    }
+
+    func testFailureReasonFallsBackFromDetailAndErrno() {
+        let service = Hotd0gCallResult(
+            ok: false, stage: "resolve", detail: "NSCocoaErrorDomain 4097"
+        )
+        XCTAssertEqual(service.failureReason, "serviceUnavailable")
+        let missing = Hotd0gCallResult(
+            ok: false, stage: "open", detail: "missing", errnoValue: ENOENT
+        )
+        XCTAssertEqual(missing.failureReason, "originalMissing")
+        let denied = Hotd0gCallResult(
+            ok: false, stage: "open", detail: "denied", errnoValue: EPERM
+        )
+        XCTAssertEqual(denied.failureReason, "libraryRefused")
+        let explicit = Hotd0gCallResult(
+            ok: false, stage: "grant", detail: "x", reason: "serviceStuck"
+        )
+        XCTAssertEqual(explicit.failureReason, "serviceStuck")
+    }
+
+    func testSigningInfoParsesFullIdentity() {
+        let info = Hotd0gSigningInfo([
+            "siriEntitlement": "absent",
+            "teamIdentifier": "TEAM",
+            "applicationIdentifier": "",
+            "signingIdentifier": "com.tonezero.app",
+            "bundleIdentifier": "com.tonezero.app",
+            "identifiesAs": "com.tonezero.app",
+            "bundleMismatch": false,
+            "summary": "fake"
+        ])
+        XCTAssertEqual(info.signingIdentifier, "com.tonezero.app")
+        XCTAssertEqual(info.bundleIdentifier, "com.tonezero.app")
+        XCTAssertEqual(info.identifiesAs, "com.tonezero.app")
+        XCTAssertFalse(info.bundleMismatch)
     }
 
     // MARK: - Read / lock policy
@@ -212,6 +291,9 @@ private struct FakeBridge: Hotd0gBridging, Sendable {
     var connectCount: Int { journal.connectCount }
     var readPaths: [String] { journal.readPaths }
     var lockCalls: [(String, Bool)] { journal.lockCalls }
+    var resetCount: Int { journal.resetCount }
+
+    func resetCarrier() { journal.bumpReset() }
 
     func connect() -> Hotd0gCallResult {
         journal.bumpConnect()
@@ -246,7 +328,9 @@ private final class Journal: @unchecked Sendable {
     private var _connectCount = 0
     private var _readPaths: [String] = []
     private var _lockCalls: [(String, Bool)] = []
+    private var _resetCount = 0
 
+    func bumpReset() { lock.lock(); _resetCount += 1; lock.unlock() }
     func bumpConnect() { lock.lock(); _connectCount += 1; lock.unlock() }
     func addRead(_ path: String) { lock.lock(); _readPaths.append(path); lock.unlock() }
     func addLock(_ call: (String, Bool)) { lock.lock(); _lockCalls.append(call); lock.unlock() }
@@ -254,4 +338,5 @@ private final class Journal: @unchecked Sendable {
     var connectCount: Int { lock.lock(); defer { lock.unlock() }; return _connectCount }
     var readPaths: [String] { lock.lock(); defer { lock.unlock() }; return _readPaths }
     var lockCalls: [(String, Bool)] { lock.lock(); defer { lock.unlock() }; return _lockCalls }
+    var resetCount: Int { lock.lock(); defer { lock.unlock() }; return _resetCount }
 }

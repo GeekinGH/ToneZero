@@ -33,6 +33,35 @@ LINE_COMMENT = re.compile(r"//[^\n]*")
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?([@sduf])")
 LOCALIZED_CALL = re.compile(r'String\(localized:\s*"((?:[^"\\]|\\.)*)"')
 
+# SwiftUI view initializers and modifiers whose first positional string
+# argument is a LocalizedStringKey: Text("..."), Button("...") { }, Label("..."),
+# Toggle("...", ...), .alert("...", ...), etc. These resolve through the same
+# .strings catalog at runtime, but String(localized:) only catches the explicit
+# calls — so a rewritten UI can ship with untranslated English literals unless
+# these are checked too. A literal containing an interpolation `\(` is not a
+# constant key and is skipped.
+LOCALIZED_LITERAL = re.compile(
+    r'\b(?:Text|Button|Label|Toggle|Section|NavigationLink|Link)\s*\(\s*"((?:[^"\\]|\\.)*)"'
+)
+LOCALIZED_MODIFIER = re.compile(r'\.(?:alert|confirmationDialog)\s*\(\s*"((?:[^"\\]|\\.)*)"')
+# Named arguments typed as LocalizedStringKey in the app's own banner/view helpers.
+LOCALIZED_NAMED = re.compile(r'\btitle:\s*"((?:[^"\\]|\\.)*)"')
+# Computed properties and helper functions declared to return LocalizedStringKey
+# also feed SwiftUI's catalog. Their literals appear as `return "..."`, not as a
+# Text/Button argument, so a UI rewrite can ship English titles while every
+# direct-literal check still passes. Capture the whole declared body, then pull
+# string literals out of it.
+LOCALIZED_KEY_BODY = re.compile(
+    r'\b(?:var|func)\s+\w+[^\n{]*?:\s*LocalizedStringKey\s*\{(.*?)\n\s*\}',
+    re.S,
+)
+RETURN_LITERAL = re.compile(r'\breturn\s+"((?:[^"\\]|\\.)*)"')
+# App helpers whose string parameters are typed as LocalizedStringKey. Their
+# literals are neither a SwiftUI view initializer nor a `title:` label.
+LOCALIZED_HELPERS = (
+    re.compile(r'\bcreditRow\(\s*"((?:[^"\\]|\\.)*)"'),
+)
+
 # App Shortcut phrases: interpolate the app name in Swift, but store it as the
 # ${applicationName} token in AppShortcuts.strings (both key and value).
 PHRASES_BLOCK = re.compile(r"phrases:\s*\[(.*?)\]", re.S)
@@ -41,6 +70,52 @@ SWIFT_APP_TOKEN = r"\(.applicationName)"
 STRINGS_APP_TOKEN = "${applicationName}"
 
 APP_DIR = "ToneZero"
+
+# Files whose string literals are diagnostics / internal error text / format
+# strings, never UI shown to a user. They may legitimately stay English: the
+# log is a developer artifact and these strings describe machine states.
+NON_UI_SWIFT = {
+    "ToneZero/SilenceGenerator.swift",
+    "ToneZero/ToneLoudness.swift",
+    "ToneZero/SilenceCache.swift",
+    "ToneZero/ToneZeroLog.swift",
+    "ToneZero/BackupSupport.swift",
+    "ToneZero/Airlift/TendiesEngine.swift",
+    "ToneZero/Airlift/TargetHostConfig.swift",
+}
+
+# Natural-language literals in otherwise UI files that are written to the log
+# or used as an error's localizedDescription handed to the log, not displayed
+# as a settled screen label. Kept English on purpose; listed explicitly so a
+# future edit cannot quietly add an untranslated UI string.
+INTERNAL_PREFIXES = (
+    "pairing:",
+    "log:",
+    "detect:",
+    "verify:",
+    "silence cache:",
+    "AirBeep reference",  # link label is a proper noun / brand
+)
+
+# Fragments of source code that happen to contain words (e.g. the separator
+# argument in a `joined(separator:)` interpolation) are not messages.
+CODE_FRAGMENT_MARKERS = ("joined(separator:", "separator:", "components(", "prefix(")
+
+# `pairingStatus` is assigned but never rendered by any view (the pairing UI
+# uses its own fixed labels), so these progress strings are not user-facing.
+# They stay as exact literals; listed here so the prose sweep ignores them.
+NON_UI_LITERALS = {
+    "Starting local host…",
+    "Broadcasting… open Settings to pair",
+    "Failed: empty pairing file",
+    "Advertising — open Settings › Privacy & Security › Developer Mode",
+}
+
+# A literal is a candidate UI string if it reads like English prose: spaces
+# and at least one alphabetic word. Single identifiers, paths, and format-only
+# strings are not.
+LANGUAGE_LITERAL = re.compile(r"[A-Za-z]{2,}")
+SWIFT_ALL_STRINGS = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 
 def parse(path):
@@ -96,6 +171,67 @@ def used_keys():
         for match in LOCALIZED_CALL.finditer(text):
             used.setdefault(match.group(1), []).append(path)
     return used
+
+
+def literal_keys():
+    """Map SwiftUI LocalizedStringKey literals to the files that use them."""
+    used = {}
+    pattern_list = (
+        LOCALIZED_LITERAL, LOCALIZED_MODIFIER, LOCALIZED_NAMED, *LOCALIZED_HELPERS
+    )
+    for path in swift_sources():
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        keys = []
+        for pattern in pattern_list:
+            keys.extend(match.group(1) for match in pattern.finditer(text))
+        # A `LocalizedStringKey` return type makes every `return "..."` inside
+        # that body a catalog key, including switch branches such as alert
+        # titles and state headlines.
+        for body in LOCALIZED_KEY_BODY.finditer(text):
+            keys.extend(match.group(1) for match in RETURN_LITERAL.finditer(body.group(1)))
+        for key in keys:
+            # Skip interpolations and empty/whitespace-only literals —
+            # neither is a constant catalog key.
+            if "\\(" in key or not key.strip():
+                continue
+            used.setdefault(key, []).append(path)
+    return used
+
+
+def prose_literals():
+    """All English-prose string literals in the app, mapped to their files.
+
+    This is deliberately syntax-agnostic: instead of enumerating SwiftUI view
+    names (which misses `LabeledContent`, `.navigationTitle`, helper arguments,
+    plain `String` state, and every future container), it looks at every string
+    literal and flags the ones that read like a sentence. Any that are not in
+    the catalog and are not an explicitly allowed internal string are reported.
+    """
+    found = {}
+    for path in swift_sources():
+        normalized = path.replace(os.sep, "/")
+        if normalized in NON_UI_SWIFT:
+            continue
+        with open(path, encoding="utf-8") as handle:
+            for line_no, line in enumerate(handle, 1):
+                stripped = line.strip()
+                if stripped.startswith("//"):
+                    continue
+                for match in SWIFT_ALL_STRINGS.finditer(line):
+                    value = match.group(1)
+                    if "\\(" in value or not LANGUAGE_LITERAL.search(value):
+                        continue
+                    if " " not in value:
+                        continue
+                    if value in NON_UI_LITERALS:
+                        continue
+                    if value.startswith(INTERNAL_PREFIXES):
+                        continue
+                    if any(marker in value for marker in CODE_FRAGMENT_MARKERS):
+                        continue
+                    found.setdefault(value, []).append(f"{normalized}:{line_no}")
+    return found
 
 
 def declared_phrases():
@@ -174,6 +310,23 @@ def main():
             for key in sorted(set(used) - set(zh)):
                 pair_failed = True
                 print(f"   !! referenced but missing from ZH: {key[:90]!r} <- {used[key]}")
+
+            literals = literal_keys()
+            print(f"   SwiftUI literal keys referenced in Swift: {len(literals)}")
+            for key in sorted(set(literals) - set(en)):
+                pair_failed = True
+                print(f"   !! SwiftUI literal missing from EN: {key[:90]!r} <- {literals[key]}")
+            for key in sorted(set(literals) - set(zh)):
+                pair_failed = True
+                print(f"   !! SwiftUI literal missing from ZH: {key[:90]!r} <- {literals[key]}")
+
+            # Syntax-agnostic backstop: any English prose literal that is not a
+            # catalog key and not an allowed internal string ships untranslated.
+            prose = prose_literals()
+            print(f"   English prose literals in Swift (non-catalog, non-internal): {len(prose)}")
+            for key in sorted(set(prose) - set(en)):
+                pair_failed = True
+                print(f"   !! untranslated UI prose missing from EN: {key[:90]!r} <- {prose[key]}")
         elif kind == "appshortcuts":
             phrases = declared_phrases()
             print(f"   App Shortcut phrases declared in Swift: {len(phrases)}")

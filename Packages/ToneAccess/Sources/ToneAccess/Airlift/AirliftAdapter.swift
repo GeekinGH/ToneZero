@@ -20,29 +20,39 @@ public struct AirliftAdapter: ToneAccess {
     private let bridge: any AirliftBridging
     private let environment: AirliftEnvironment
     private let executor: SerialExecutor
+    /// Refreshes the native transport's dial candidates (Wi-Fi address,
+    /// loopback tunnel host, user override) before every session. In 2.1.6
+    /// this ran before each paired-channel call; the 3.0 port must keep doing
+    /// it, otherwise the Rust core keeps stale/default hosts after the network
+    /// changes and a read fails before the tunnel is even attempted.
+    private let prepare: @Sendable () -> Void
 
     init(
         bridge: any AirliftBridging,
         environment: AirliftEnvironment,
-        executor: SerialExecutor = SerialExecutor()
+        executor: SerialExecutor = SerialExecutor(),
+        prepare: @escaping @Sendable () -> Void = {}
     ) {
         self.bridge = bridge
         self.environment = environment
         self.executor = executor
+        self.prepare = prepare
     }
 
-    /// Factory used by the app's composition root. The environment is a
-    /// snapshot captured by the caller (pairing file path + tunnel state);
-    /// the adapter reads it and never dials or scans on the daily path.
-    /// The live bridge exists only where AirliftFFI is present.
+    /// Factory used by the app's composition root. The pairing path and tunnel
+    /// state are supplied as LIVE readers, not values captured at launch — so
+    /// enabling the tunnel or importing a pairing file is seen on the very
+    /// next probe. The live bridge exists only where AirliftFFI is present.
     public static func make(
-        pairingPath: String?,
-        tunnelActive: Bool
+        pairingPath: @escaping @Sendable () -> String?,
+        tunnelActive: @escaping @Sendable () -> Bool,
+        prepare: @escaping @Sendable () -> Void = {}
     ) -> AirliftAdapter {
         #if canImport(AirliftFFI)
         AirliftAdapter(
             bridge: LiveAirliftBridge(),
-            environment: AirliftEnvironment(pairingPath: pairingPath, tunnelActive: tunnelActive)
+            environment: AirliftEnvironment(pairingPath: pairingPath, tunnelActive: tunnelActive),
+            prepare: prepare
         )
         #else
         fatalError("AirliftFFI is only available in the iOS app target")
@@ -51,12 +61,17 @@ public struct AirliftAdapter: ToneAccess {
 
     /// Read-only decision from the remembered environment snapshot. No dial,
     /// no Bonjour, no network call — those belong to the wizard, not here.
+    ///
+    /// `tunnelActive` is a UI hint for the wizard's Wi-Fi card, NOT a gate here.
+    /// The native airlift transport opens its own RPPairing tunnel on demand —
+    /// device logs showed a `.tunnelDown` probe rejected while that same
+    /// channel then connected and read/wrote the tones successfully. Gating on
+    /// the app-layer flag produced "channel unusable" for a working channel.
+    /// Real reachability is proven by `read()` at the point of use; probe only
+    /// confirms the prerequisite we actually control — a pairing file.
     public func probe() async -> AccessProbe {
         guard let pairing = environment.pairingPath, !pairing.isEmpty else {
             return .needsPairing
-        }
-        guard environment.tunnelActive else {
-            return .tunnelDown
         }
         return .ready
     }
@@ -74,6 +89,7 @@ public struct AirliftAdapter: ToneAccess {
         }
 
         return try await executor.run {
+            self.prepare()
             let paths = files.map(\.systemPath)
             let results = await self.bridge.readBatch(paths: paths, pairingPath: pairing)
 
@@ -124,6 +140,7 @@ public struct AirliftAdapter: ToneAccess {
             throw ToneError.environment(.needsPairing)
         }
         try await executor.run {
+            self.prepare()
             let files = payload.map { (name: $0.name, data: $0.data) }
             let result = await self.bridge.write(files: files, pairingPath: pairing)
             if case .failure(let error) = result {

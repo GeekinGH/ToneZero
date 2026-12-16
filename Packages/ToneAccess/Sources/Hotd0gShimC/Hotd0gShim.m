@@ -146,22 +146,60 @@ NSDictionary *hd_signing_info(void) {
                                        range:NSMakeRange(0, profile.length)].location != NSNotFound;
     }
 
-    // siriactionsd checks the client's application-identifier and refuses a
-    // signature whose app id belongs to another app (NSCocoaErrorDomain 4097 on
-    // the first message). Shared signing profiles are often bound to a different
-    // bundle id, which looks exactly like a permission bug otherwise.
+    // Fall back to the code signature identifier when application-identifier
+    // is absent; siriactionsd uses the same identity for the comparison.
+    NSString *signingID = @"";
+    if (security) {
+        int32_t (*copySelfCode)(uint32_t, CFTypeRef *) =
+            (int32_t (*)(uint32_t, CFTypeRef *))dlsym(security, "SecCodeCopySelf");
+        int32_t (*copySigningInfo)(CFTypeRef, uint32_t, CFTypeRef *) =
+            (int32_t (*)(CFTypeRef, uint32_t, CFTypeRef *))dlsym(security, "SecCodeCopySigningInformation");
+        if (copySelfCode && copySigningInfo) {
+            CFTypeRef code = NULL;
+            if (copySelfCode(0, &code) == 0 && code) {
+                CFDictionaryRef signingInfo = NULL;
+                if (copySigningInfo(code, 2, (CFTypeRef *)&signingInfo) == 0 && signingInfo) {
+                    CFTypeRef idValue = CFDictionaryGetValue(signingInfo, CFSTR("identifier"));
+                    if (idValue && CFGetTypeID(idValue) == CFStringGetTypeID()) {
+                        signingID = [NSString stringWithString:(__bridge NSString *)idValue];
+                    }
+                    CFRelease(signingInfo);
+                }
+                CFRelease(code);
+            }
+        }
+    }
+
+    // siriactionsd checks the client's application-identifier (or signing
+    // identifier when that is absent) and refuses a signature whose identity
+    // belongs to another bundle id (NSCocoaErrorDomain 4097 on the first
+    // message). Shared signing profiles are often bound to a different bundle
+    // id, which looks exactly like a permission bug otherwise.
     NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier] ?: @"";
-    BOOL bundleMismatch = appID.length > 0 && bundleID.length > 0 &&
-        ![appID hasSuffix:[@"." stringByAppendingString:bundleID]];
+    NSString *identifiesAs = appID.length ? appID : signingID;
+    BOOL bundleMismatch = NO;
+    if (identifiesAs.length && bundleID.length) {
+        if ([identifiesAs isEqualToString:@"*"] || [identifiesAs hasSuffix:@".*"]) {
+            bundleMismatch = YES;
+        } else if (![identifiesAs isEqualToString:bundleID] &&
+                   ![identifiesAs hasSuffix:[@"." stringByAppendingString:bundleID]]) {
+            bundleMismatch = YES;
+        }
+    }
 
     info[@"siriEntitlement"] = siri;
     info[@"teamIdentifier"] = team;
     info[@"applicationIdentifier"] = appID;
+    info[@"signingIdentifier"] = signingID;
+    info[@"bundleIdentifier"] = bundleID;
+    info[@"identifiesAs"] = identifiesAs;
     info[@"bundleMismatch"] = @(bundleMismatch);
     info[@"profilePresent"] = @(profile.length > 0);
     info[@"profileHasSiri"] = @(profileHasSiri);
-    info[@"summary"] = [NSString stringWithFormat:@"siri=%@ team=%@ appid=%@ bundleMatch=%@ profile=%@ siriInProfile=%@",
+    info[@"summary"] = [NSString stringWithFormat:@"siri=%@ team=%@ appid=%@ signing=%@ bundle=%@ identifiesAs=%@ bundleMatch=%@ profile=%@ siriInProfile=%@",
         siri, team.length ? team : @"-", appID.length ? appID : @"-",
+        signingID.length ? signingID : @"-", bundleID.length ? bundleID : @"-",
+        identifiesAs.length ? identifiesAs : @"-",
         bundleMismatch ? @"NO" : @"yes",
         profile.length ? @"yes" : @"no", profileHasSiri ? @"yes" : @"no"];
     return info;
@@ -287,7 +325,7 @@ NSDictionary *hd_connect(void) {
     Class connectionClass = NSClassFromString(@"NSXPCConnection");
     if (!connectionClass) {
         [lock unlock];
-        return @{ @"ok": @NO, @"stage": @"connect", @"detail": @"NSXPCConnection is unavailable" };
+        return @{ @"ok": @NO, @"stage": @"connect", @"detail": @"NSXPCConnection is unavailable", @"reason": @"serviceUnavailable" };
     }
 
     id connection = nil;
@@ -299,7 +337,7 @@ NSDictionary *hd_connect(void) {
 #pragma clang diagnostic pop
     if (!connection) {
         [lock unlock];
-        return @{ @"ok": @NO, @"stage": @"connect", @"detail": @"could not create the XPC connection" };
+        return @{ @"ok": @NO, @"stage": @"connect", @"detail": @"could not create the XPC connection", @"reason": @"serviceUnavailable" };
     }
     gConn = connection;
 
@@ -678,56 +716,149 @@ static NSData *BookmarkFor(NSString *path, NSString **outError) {
 
 static NSDictionary *hd_bookmark_grant(NSString *path);
 
-/// A carrier bookmark plus the two identifier components we must reuse: the
-/// prefix (ignored by the daemon but structurally required) and a real domain.
-static BOOL FPCarrier(NSData **outBookmark, NSString **outBlob, NSString **outDomain) {
-    static NSData *carrier = nil;
-    static NSString *blob = nil;
-    static NSString *domain = nil;
+/// Resolved failure reason for a shim reply. The probe maps these strings in
+/// Swift; the UI never parses the English detail text.
+static NSString *ResolveFailureReason(NSString *detail) {
+    NSString *lower = detail.lowercaseString ?: @"";
+    if ([lower containsString:@"4097"] || [lower containsString:@"interrupted"] ||
+        [lower containsString:@"invalidat"]) {
+        return @"serviceUnavailable";
+    }
+    if ([lower containsString:@"posixerrordomain 1)"] ||
+        [lower containsString:@"operation not permitted"]) {
+        return @"serviceStuck";
+    }
+    return @"libraryRefused";
+}
+
+static NSRecursiveLock *CarrierLock(void) {
+    static NSRecursiveLock *lock;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSString *cloudDocs = @"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs";
-        NSString *error = nil;
-        NSData *bookmark = BookmarkFor(cloudDocs, &error);
-        if (!bookmark.length) {
-            // Some builds hide the iCloud path until the process holds an
-            // extension for the parent folder.
-            L(@"carrier: bookmark failed (%@), granting the parent first", error ?: @"unknown");
-            hd_bookmark_grant(@"/private/var/mobile/Library/Mobile Documents");
-            bookmark = BookmarkFor(cloudDocs, &error);
+    dispatch_once(&once, ^{ lock = [NSRecursiveLock new]; });
+    return lock;
+}
+
+static NSData *gCarrierBookmark = nil;
+static NSString *gCarrierBlob = nil;
+static NSString *gCarrierDomain = nil;
+
+void hd_reset_carrier(void) {
+    NSRecursiveLock *lock = CarrierLock();
+    [lock lock];
+    gCarrierBookmark = nil;
+    gCarrierBlob = nil;
+    gCarrierDomain = nil;
+    [lock unlock];
+    L(@"carrier: cache cleared");
+}
+
+/// A carrier bookmark plus the identifier components we must reuse: the blob
+/// and the provider domain from the bookmark's FileProvider identifier
+/// (key 0x2070, format fp:/blob/provider/domain/item).
+static BOOL CarrierFromBookmark(NSData *bookmark, NSString **outBlob, NSString **outDomain) {
+    if (!bookmark.length) return NO;
+    NSData *record = BMRecordFor(bookmark, 0x2070, NULL);
+    if (!record) return NO;
+    NSString *fpid = [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding];
+    if (![fpid hasPrefix:@"fp:/"]) return NO;
+    NSArray<NSString *> *parts = [fpid componentsSeparatedByString:@"/"];
+    if (parts.count < 4 || !parts[1].length || !parts[2].length) return NO;
+    if (outBlob) *outBlob = parts[1];
+    if (outDomain) *outDomain = parts[3] ?: @"";
+    return YES;
+}
+
+static BOOL CarrierFromPath(NSString *path, NSString *label,
+                            NSData **outBookmark, NSString **outBlob, NSString **outDomain) {
+    if (!path.length) return NO;
+    NSString *error = nil;
+    NSData *bookmark = BookmarkFor(path, &error);
+    if (!bookmark.length) {
+        L(@"carrier: %@ unavailable (%@)", label, error ?: @"no bookmark");
+        return NO;
+    }
+    NSString *blob = nil;
+    NSString *domain = nil;
+    if (!CarrierFromBookmark(bookmark, &blob, &domain)) {
+        L(@"carrier: %@ has no usable FileProvider identifier", label);
+        return NO;
+    }
+    if (outBookmark) *outBookmark = bookmark;
+    if (outBlob) *outBlob = blob;
+    if (outDomain) *outDomain = domain;
+    L(@"carrier: ready from %@ (%lu bytes, blob %lu chars)", label,
+      (unsigned long)bookmark.length, (unsigned long)blob.length);
+    return YES;
+}
+
+/// Searches carriers in order. Own Documents comes first because it needs no
+/// iCloud Drive; its bookmark is a real LocalStorage FileProvider bookmark
+/// once the folder is exposed in Files (UIFileSharingEnabled). Then iCloud
+/// Drive, other provider folders and On My iPhone storage. Never fabricates a
+/// bookmark or blob: a synthetic blob only looks granted and reads fail EPERM.
+static BOOL FindCarrier(NSData **outBookmark, NSString **outBlob, NSString **outDomain) {
+    NSString *ownDocs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    if (CarrierFromPath(ownDocs, @"ToneZero Documents", outBookmark, outBlob, outDomain)) return YES;
+
+    NSString *cloudDocs = @"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs";
+    if (CarrierFromPath(cloudDocs, @"iCloud Drive", outBookmark, outBlob, outDomain)) return YES;
+    NSData *parentBookmark = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents", NULL);
+    if (parentBookmark.length) {
+        // Some builds hide CloudDocs until the parent folder is accessible.
+        hd_bookmark_grant(@"/private/var/mobile/Library/Mobile Documents");
+        if (CarrierFromPath(cloudDocs, @"iCloud Drive", outBookmark, outBlob, outDomain)) return YES;
+    }
+
+    NSString *mobileDocs = @"/private/var/mobile/Library/Mobile Documents";
+    NSArray<NSString *> *children = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:mobileDocs error:NULL];
+    for (NSString *child in [children sortedArrayUsingSelector:@selector(compare:)]) {
+        if ([child hasPrefix:@"."] || [child isEqualToString:@"com~apple~CloudDocs"]) continue;
+        NSString *candidate = [mobileDocs stringByAppendingPathComponent:child];
+        if (CarrierFromPath(candidate, [@"Mobile Documents/" stringByAppendingString:child],
+                            outBookmark, outBlob, outDomain)) return YES;
+    }
+
+    NSString *groups = @"/private/var/mobile/Containers/Shared/AppGroup";
+    NSArray<NSString *> *groupIDs = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:groups error:NULL];
+    for (NSString *groupID in groupIDs) {
+        NSString *storage = [[groups stringByAppendingPathComponent:groupID]
+                             stringByAppendingPathComponent:@"File Provider Storage"];
+        struct stat st;
+        if (lstat(storage.fileSystemRepresentation, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+        if (CarrierFromPath(storage, @"File Provider Storage", outBookmark, outBlob, outDomain)) return YES;
+        NSArray<NSString *> *items = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:storage error:NULL];
+        for (NSString *item in items) {
+            if ([item hasPrefix:@"."]) continue;
+            NSString *candidate = [storage stringByAppendingPathComponent:item];
+            if (CarrierFromPath(candidate, [@"File Provider Storage/" stringByAppendingString:item],
+                                outBookmark, outBlob, outDomain)) return YES;
         }
-        NSData *record = BMRecordFor(bookmark, 0x2070, NULL);
-        NSString *fpid = record ? [[NSString alloc] initWithData:record encoding:NSUTF8StringEncoding] : nil;
-        NSArray *parts = [fpid componentsSeparatedByString:@"/"];
-        if (parts.count >= 4) {
-            carrier = bookmark;
-            blob = parts[1];
-            domain = parts[3];
-            L(@"carrier: ready (%lu bytes, blob %lu chars)",
-              (unsigned long)bookmark.length, (unsigned long)blob.length);
-        } else {
-            // No iCloud Drive on this device: the app's own container works as the
-            // carrier and the daemon never validates the blob (hotd0g README), so a
-            // synthetic one is enough. Mirrors the poc's PrepareCarrier fallback.
-            NSError *ownError = nil;
-            NSData *own = [[NSURL fileURLWithPath:NSHomeDirectory()]
-                bookmarkDataWithOptions:0
-                includingResourceValuesForKeys:nil
-                relativeToURL:nil
-                error:&ownError];
-            if (own.length) {
-                carrier = own;
-                blob = @"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-                domain = @"";
-                L(@"carrier: own container bookmark (%lu bytes, synthetic blob)",
-                  (unsigned long)own.length);
-            } else {
-                L(@"carrier: no usable file-provider identifier (%@)", error ?: @"missing key 0x2070");
-            }
+    }
+
+    L(@"carrier: no FileProvider carrier found (Files may not have indexed ToneZero yet, or iCloud Drive is off)");
+    return NO;
+}
+
+static BOOL FPCarrier(NSData **outBookmark, NSString **outBlob, NSString **outDomain) {
+    NSRecursiveLock *lock = CarrierLock();
+    [lock lock];
+    if (!gCarrierBookmark || !gCarrierBlob) {
+        NSData *bookmark = nil;
+        NSString *blob = nil;
+        NSString *domain = nil;
+        if (!FindCarrier(&bookmark, &blob, &domain)) {
+            [lock unlock];
+            return NO;
         }
-    });
-    if (!carrier) return NO;
-    if (outBookmark) *outBookmark = carrier;
+        gCarrierBookmark = bookmark;
+        gCarrierBlob = blob;
+        gCarrierDomain = domain;
+    }
+    NSData *bookmark = gCarrierBookmark;
+    NSString *blob = gCarrierBlob;
+    NSString *domain = gCarrierDomain;
+    [lock unlock];
+    if (outBookmark) *outBookmark = bookmark;
     if (outBlob) *outBlob = blob;
     if (outDomain) *outDomain = domain;
     return YES;
@@ -739,7 +870,7 @@ static NSDictionary *ProbeProviderDomain(NSString *provider, NSString *domainOve
     NSString *blob = nil;
     NSString *domain = nil;
     if (!FPCarrier(&carrier, &blob, &domain)) {
-        return @{ @"ok": @NO, @"stage": @"carrier",
+        return @{ @"ok": @NO, @"stage": @"carrier", @"reason": @"carrierMissing",
                   @"detail": @"could not build the carrier bookmark" };
     }
     if (domainOverride != nil) domain = domainOverride;
@@ -759,16 +890,17 @@ static NSDictionary *ProbeProviderDomain(NSString *provider, NSString *domainOve
     NSData *scope = nil;
     if (!ResolveOnceTimeout(forged, &url, &scope, &error, timeout)) {
         if (ConnectionLost()) {
-            return @{ @"ok": @NO, @"stage": @"interrupted",
+            return @{ @"ok": @NO, @"stage": @"interrupted", @"reason": @"serviceUnavailable",
                       @"detail": @"the XPC connection was interrupted" };
         }
         NSString *detail = error.length ? error : @"no scope token in the reply";
-        return @{ @"ok": @NO, @"stage": @"resolve", @"detail": detail };
+        return @{ @"ok": @NO, @"stage": @"resolve", @"detail": detail,
+                  @"reason": ResolveFailureReason(detail) };
     }
 
     int64_t handle = ConsumeScope(scope);
     if (handle < 0) {
-        return @{ @"ok": @NO, @"stage": @"consume",
+        return @{ @"ok": @NO, @"stage": @"consume", @"reason": @"readFailed",
                   @"detail": @"the sandbox extension could not be consumed" };
     }
     NSString *resolved = NormalizedPrivatePath(url);
@@ -929,7 +1061,7 @@ static NSDictionary *hd_bookmark_grant(NSString *path) {
     }
     int64_t handle = ConsumeScope(scope);
     if (handle < 0) {
-        return @{ @"ok": @NO, @"stage": @"consume",
+        return @{ @"ok": @NO, @"stage": @"consume", @"reason": @"readFailed",
                   @"detail": @"the sandbox extension could not be consumed" };
     }
     NSString *resolved = NormalizedPrivatePath(url);
@@ -948,7 +1080,7 @@ NSDictionary *hd_grant_path(NSString *path) {
     NSDictionary *connection = hd_connect();
     if (![connection[@"ok"] boolValue]) return connection;
     if (ConnectionLost()) {
-        return @{ @"ok": @NO, @"stage": @"interrupted",
+        return @{ @"ok": @NO, @"stage": @"interrupted", @"reason": @"serviceUnavailable",
                   @"detail": @"the XPC connection was interrupted" };
     }
 
@@ -963,6 +1095,12 @@ NSDictionary *hd_grant_path(NSString *path) {
             ![canonical isEqualToString:@"/private/var/mobile/Library"]) {
             L(@"grant %@ failed (%@), falling back to Library", canonical, grant[@"detail"]);
             grant = hd_fid_grant(@"/private/var/mobile/Library");
+        }
+        if (![grant[@"ok"] boolValue] && !grant[@"reason"]) {
+            NSMutableDictionary *annotated = [grant mutableCopy];
+            NSString *detail = [annotated[@"detail"] isKindOfClass:NSString.class] ? annotated[@"detail"] : @"";
+            annotated[@"reason"] = ResolveFailureReason(detail);
+            grant = annotated;
         }
         return grant;
     }
@@ -1010,6 +1148,7 @@ static NSDictionary *EnsureGranted(NSString *directory) {
 static NSDictionary *GrantFailure(NSDictionary *grant) {
     return @{ @"ok": @NO, @"stage": @"grant",
               @"grantStage": grant[@"stage"] ?: @"",
+              @"reason": grant[@"reason"] ?: @"grantDenied",
               @"detail": grant[@"detail"] ?: @"access was not granted" };
 }
 
@@ -1035,8 +1174,10 @@ NSDictionary *hd_read_file(NSString *path) {
     }
     if (fd < 0) {
         int code = filePath ? errno : EINVAL;
+        NSString *reason = code == ENOENT ? @"originalMissing"
+            : ((code == EACCES || code == EPERM) ? @"libraryRefused" : @"readFailed");
         return @{ @"ok": @NO, @"stage": @"open", @"errnoValue": @(code),
-                  @"detail": ErrnoDetail(code) };
+                  @"reason": reason, @"detail": ErrnoDetail(code) };
     }
 
     NSMutableData *data = [NSMutableData data];
@@ -1047,7 +1188,7 @@ NSDictionary *hd_read_file(NSString *path) {
             int code = errno;
             close(fd);
             return @{ @"ok": @NO, @"stage": @"read", @"errnoValue": @(code),
-                      @"detail": ErrnoDetail(code) };
+                      @"reason": @"readFailed", @"detail": ErrnoDetail(code) };
         }
         if (count == 0) break;
         [data appendBytes:buffer length:(NSUInteger)count];

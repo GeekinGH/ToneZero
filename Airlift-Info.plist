@@ -4,21 +4,6 @@
 <dict>
 	<key>AirliftTargetHost</key>
 	<string>$(AIRLIFT_TARGET_HOST)</string>
-	<key>CFBundleDocumentTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string>Pairing File</string>
-			<key>CFBundleTypeRole</key>
-			<string>Viewer</string>
-			<key>LSHandlerRank</key>
-			<string>Alternate</string>
-			<key>LSItemContentTypes</key>
-			<array>
-				<string>com.apple.property-list</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleName</key>
 	<string>ToneZero</string>
 	<key>CFBundleURLTypes</key>
@@ -38,8 +23,6 @@
 	<array>
 		<string>localdevvpn</string>
 	</array>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<true/>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotepairing-pairable-host._tcp</string>
@@ -51,7 +34,11 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 </dict>
 </plist>

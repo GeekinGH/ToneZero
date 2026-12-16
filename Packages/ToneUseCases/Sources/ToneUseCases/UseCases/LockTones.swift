@@ -39,8 +39,11 @@ public struct LockTones: Sendable {
             diagnostics.record(.init(operation: "lock", detail: probeCode(probe)))
             return LockReport(supported: false, lockedPaths: [], unsupportedPaths: paths)
         }
-        // Locking is opt-in even on a capable channel.
-        guard settings.current().lockEnabled, access.supportsLocking else {
+        // Locking is opt-in by the explicit call itself — there is no separate
+        // intent flag that can drift from the device's real lock state. The
+        // `settings` parameter is retained for call-site compatibility but is
+        // intentionally not consulted here.
+        guard access.supportsLocking else {
             return LockReport(supported: false, lockedPaths: [], unsupportedPaths: paths)
         }
 

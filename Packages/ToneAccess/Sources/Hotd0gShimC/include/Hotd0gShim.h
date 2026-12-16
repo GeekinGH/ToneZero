@@ -49,6 +49,14 @@ void hd_set_logger(HDLogCallback _Nullable log);
 HD_SWIFT_NONISOLATED
 NSDictionary<NSString *, id> *hd_connect(void);
 
+/// Drops the cached hotd0g FileProvider carrier so the next grant searches
+/// again (own Documents, iCloud Drive, other provider folders). Failed
+/// searches are never cached; call this before an explicit re-probe so a
+/// carrier that appeared later (Files indexing, iCloud Drive switched on) is
+/// picked up.
+HD_SWIFT_NONISOLATED
+void hd_reset_carrier(void);
+
 /// Grants the process sandbox access to `path` and everything beneath it.
 /// Paths under `/private/var/mobile/Library` use the LocalStorage
 /// `fid=<inode>` route; other paths use a plain bookmark.

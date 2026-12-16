@@ -10,17 +10,64 @@
 import Foundation
 import ToneCore
 
-/// A snapshot of the two environment facts `probe()` depends on. The adapter
-/// reads this snapshot; it never opens sockets or scans interfaces itself.
-/// Production supplies live values; the wizard supplies what it just observed.
-public struct AirliftEnvironment: Sendable, Equatable {
-    public let pairingPath: String?
-    public let tunnelActive: Bool
+/// A tiny log seam for the live bridge. The app installs a sink that writes
+/// into the same exported ToneZero log, so native failure strings from the
+/// Rust core survive in the log instead of being flattened into a generic
+/// "readFailed" before anyone can read them.
+public enum AirliftDiagnostics: Sendable {
+    private final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var sink: (@Sendable (String) -> Void)?
 
-    public init(pairingPath: String?, tunnelActive: Bool) {
-        self.pairingPath = pairingPath
-        self.tunnelActive = tunnelActive
+        func set(_ newValue: (@Sendable (String) -> Void)?) {
+            lock.lock(); defer { lock.unlock() }
+            sink = newValue
+        }
+
+        func log(_ message: String) {
+            let current: (@Sendable (String) -> Void)?
+            lock.lock()
+            current = sink
+            lock.unlock()
+            current?(message)
+        }
     }
+
+    private static let box = Box()
+
+    public static func install(_ sink: @escaping @Sendable (String) -> Void) {
+        box.set(sink)
+    }
+
+    static func log(_ message: String) { box.log(message) }
+}
+
+/// The two environment facts `probe()` depends on, supplied as live readers
+/// rather than a frozen snapshot. The adapter asks for the current value on
+/// every probe/read/write, so turning the loopback tunnel on or importing a
+/// pairing file takes effect immediately — no re-launch and no re-detection.
+/// Tests inject constant readers; production injects the app's live accessors.
+public struct AirliftEnvironment: Sendable {
+    private let pairingReader: @Sendable () -> String?
+    private let tunnelReader: @Sendable () -> Bool
+
+    public init(
+        pairingPath: @escaping @Sendable () -> String?,
+        tunnelActive: @escaping @Sendable () -> Bool
+    ) {
+        self.pairingReader = pairingPath
+        self.tunnelReader = tunnelActive
+    }
+
+    /// Constant-snapshot convenience for tests and previews.
+    public init(pairingPath: String?, tunnelActive: Bool) {
+        self.init(pairingPath: { pairingPath }, tunnelActive: { tunnelActive })
+    }
+
+    /// Current pairing-file path, read fresh at the point of use.
+    public var pairingPath: String? { pairingReader() }
+    /// Current loopback-tunnel state, read fresh at the point of use.
+    public var tunnelActive: Bool { tunnelReader() }
 }
 
 protocol AirliftBridging: Sendable {
@@ -61,12 +108,6 @@ struct LiveAirliftBridge: AirliftBridging {
         UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
     ) -> Int32
 
-    private typealias WriteDirFn = @convention(c) (
-        UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?,
-        (@convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?) -> Void)?, UnsafeMutableRawPointer?,
-        UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
-    ) -> Int32
-
     private typealias BytesFreeFn = @convention(c) (UnsafeMutablePointer<UInt8>?, Int) -> Void
 
     init() {}
@@ -88,7 +129,9 @@ struct LiveAirliftBridge: AirliftBridging {
         let reason = outputError.map { String(cString: $0) }
         if let outputError { al_string_free(outputError) }
         guard code == 0, let output else {
-            return .failure(AirliftCallResult.classify(reason: reason ?? "read failed"))
+            let text = reason ?? "read failed"
+            AirliftDiagnostics.log("airlift: read \((path as NSString).lastPathComponent) failed (code \(code)): \(text)")
+            return .failure(AirliftCallResult.classify(reason: text))
         }
         defer { Self.freeBytes(output, length: outputLength) }
         return .success(Data(bytes: output, count: outputLength))
@@ -107,16 +150,25 @@ struct LiveAirliftBridge: AirliftBridging {
                 readFiles(pairing, p, nil, nil, &outputJSON, &outputError)
             }
         }
+        let batchReason = outputError.map { String(cString: $0) }
         if let outputError { al_string_free(outputError) }
-        guard code == 0, let outputJSON else { return nil }
+        guard code == 0, let outputJSON else {
+            AirliftDiagnostics.log("airlift: read batch failed (code \(code)): \(batchReason ?? "no error text")")
+            return nil
+        }
         let json = String(cString: outputJSON)
         al_string_free(outputJSON)
-        guard let entries = AirliftBatchReply.decode(json, expectedCount: paths.count) else { return nil }
+        guard let entries = AirliftBatchReply.decode(json, expectedCount: paths.count) else {
+            AirliftDiagnostics.log("airlift: read batch reply could not be decoded (\(json.prefix(120)))")
+            return nil
+        }
 
         return entries.map { entry in
             switch entry {
             case .data(let data): return .success(data)
-            case .failure(let reason): return .entryFailure(reason: reason)
+            case .failure(let reason):
+                AirliftDiagnostics.log("airlift: read batch entry failed: \(reason)")
+                return .entryFailure(reason: reason)
             }
         }
     }
@@ -124,11 +176,6 @@ struct LiveAirliftBridge: AirliftBridging {
     func write(
         files: [(name: String, data: Data)], pairingPath: String
     ) async -> AirliftCallResult {
-        guard let symbol = dlsym(Self.defaultHandle(), "al_exploit_write_dir") else {
-            return .failure(.environment(.channelPatched))
-        }
-        let writeDir = unsafeBitCast(symbol, to: WriteDirFn.self)
-
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("ToneZero-Airlift-\(UUID().uuidString)", isDirectory: true)
         do {
@@ -139,26 +186,32 @@ struct LiveAirliftBridge: AirliftBridging {
         defer { try? FileManager.default.removeItem(at: staging) }
 
         for file in files {
-            guard let written = try? file.data.write(
+            guard (try? file.data.write(
                 to: staging.appendingPathComponent(file.name), options: .atomic
-            ) else {
+            )) != nil else {
                 return .failure(.domain(.generationFailed))
             }
-            _ = written
         }
 
         var outputError: UnsafeMutablePointer<CChar>?
+        // Called directly, not via dlsym: a dlsym-only reference is invisible
+        // to the linker, so the symbol was dead-stripped from the app binary
+        // and every paired-channel write failed with `channelPatched` before
+        // the FFI was ever entered. The header declares this function, so a
+        // direct call keeps the symbol linked.
         let code = pairingPath.withCString { pairing in
             staging.path.withCString { source in
                 Self.targetDirectory.withCString { target in
-                    writeDir(pairing, source, target, nil, nil, &outputError)
+                    al_exploit_write_dir(pairing, source, target, nil, nil, &outputError)
                 }
             }
         }
         let reason = outputError.map { String(cString: $0) }
         if let outputError { al_string_free(outputError) }
         guard code == 0 else {
-            return .failure(AirliftCallResult.classify(reason: reason ?? "write failed"))
+            let text = reason ?? "write failed"
+            AirliftDiagnostics.log("airlift: write failed (code \(code)): \(text)")
+            return .failure(AirliftCallResult.classify(reason: text))
         }
         return .success(Data())
     }

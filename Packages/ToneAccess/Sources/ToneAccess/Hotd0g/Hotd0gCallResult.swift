@@ -23,6 +23,10 @@ struct Hotd0gCallResult: Sendable, Equatable {
     let data: Data?
     let errnoValue: Int32?
     let locked: Bool?
+    /// Machine-readable failure reason returned by the shim when it knows the
+    /// precise cause (signature mismatch, missing carrier, refused Library
+    /// access, unavailable service...). English `detail` stays log-only.
+    let reason: String?
 
     init(
         ok: Bool,
@@ -30,7 +34,8 @@ struct Hotd0gCallResult: Sendable, Equatable {
         detail: String,
         data: Data? = nil,
         errnoValue: Int32? = nil,
-        locked: Bool? = nil
+        locked: Bool? = nil,
+        reason: String? = nil
     ) {
         self.ok = ok
         self.stage = stage
@@ -38,6 +43,7 @@ struct Hotd0gCallResult: Sendable, Equatable {
         self.data = data
         self.errnoValue = errnoValue
         self.locked = locked
+        self.reason = reason
     }
 
     /// Projects an arbitrary shim dictionary onto typed fields. Unknown or
@@ -57,6 +63,30 @@ struct Hotd0gCallResult: Sendable, Equatable {
             self.locked = number.boolValue
         } else {
             self.locked = nil
+        }
+        self.reason = raw["reason"] as? String
+    }
+
+    /// Canonical probe/diagnostic failure code. The UI maps these to localized
+    /// guidance; no layer parses the English `detail` for decisions except
+    /// this single fallback for shim replies that predate the `reason` key.
+    var failureReason: String {
+        if ok { return "ready" }
+        if let reason, !reason.isEmpty { return reason }
+        switch stage {
+        case "carrier":
+            return "carrierMissing"
+        case "connect", "interrupted", "timeout", "proxy":
+            return "serviceUnavailable"
+        case "grant":
+            return "grantDenied"
+        case "open", "read", "lstat":
+            if errnoValue == ENOENT { return "originalMissing" }
+            if errnoValue == EPERM || errnoValue == EACCES { return "libraryRefused" }
+            return "readFailed"
+        default:
+            if detail.contains("4097") { return "serviceUnavailable" }
+            return "readFailed"
         }
     }
 
@@ -100,6 +130,11 @@ struct Hotd0gSigningInfo: Sendable, Equatable {
     let siriEntitlement: String
     let teamIdentifier: String
     let applicationIdentifier: String
+    let signingIdentifier: String
+    let bundleIdentifier: String
+    /// What siriactionsd compares with the installed bundle id:
+    /// application-identifier when present, else the signing identifier.
+    let identifiesAs: String
     let bundleMismatch: Bool
     let profilePresent: Bool
     let profileHasSiri: Bool
@@ -109,6 +144,9 @@ struct Hotd0gSigningInfo: Sendable, Equatable {
         self.siriEntitlement = raw["siriEntitlement"] as? String ?? "unknown"
         self.teamIdentifier = raw["teamIdentifier"] as? String ?? ""
         self.applicationIdentifier = raw["applicationIdentifier"] as? String ?? ""
+        self.signingIdentifier = raw["signingIdentifier"] as? String ?? ""
+        self.bundleIdentifier = raw["bundleIdentifier"] as? String ?? ""
+        self.identifiesAs = raw["identifiesAs"] as? String ?? ""
         self.bundleMismatch = (raw["bundleMismatch"] as? NSNumber)?.boolValue ?? false
         self.profilePresent = (raw["profilePresent"] as? NSNumber)?.boolValue ?? false
         self.profileHasSiri = (raw["profileHasSiri"] as? NSNumber)?.boolValue ?? false
@@ -122,11 +160,17 @@ struct Hotd0gSigningInfo: Sendable, Equatable {
         bundleMismatch: Bool,
         profilePresent: Bool,
         profileHasSiri: Bool,
-        summary: String
+        summary: String,
+        signingIdentifier: String = "",
+        bundleIdentifier: String = "",
+        identifiesAs: String = ""
     ) {
         self.siriEntitlement = siriEntitlement
         self.teamIdentifier = teamIdentifier
         self.applicationIdentifier = applicationIdentifier
+        self.signingIdentifier = signingIdentifier
+        self.bundleIdentifier = bundleIdentifier
+        self.identifiesAs = identifiesAs
         self.bundleMismatch = bundleMismatch
         self.profilePresent = profilePresent
         self.profileHasSiri = profileHasSiri

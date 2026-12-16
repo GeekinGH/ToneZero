@@ -35,7 +35,7 @@ final class AirliftAdapterTests: XCTestCase {
         )
         XCTAssertEqual(
             AirliftCallResult.classify(reason: "some native detail"),
-            .environment(.channelPatched)
+            .environment(.unrecognizedResponse)
         )
     }
 
@@ -63,6 +63,50 @@ final class AirliftAdapterTests: XCTestCase {
         XCTAssertNil(AirliftBatchReply.decode(json, expectedCount: 2))
     }
 
+    // MARK: - Live environment
+
+    func testPrepareRunsBeforeEverySession() async throws {
+        // The native transport must be re-seeded with the current host
+        // candidates before each paired read/write; 3.0 briefly dropped the
+        // 2.1.6 sync call and the core kept stale dial targets.
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let counter = Counter()
+        let bridge = FakeAirliftBridge(
+            batch: [.success(Data("abc".utf8))],
+            writeResult: .success(Data())
+        )
+        let adapter = AirliftAdapter(
+            bridge: bridge,
+            environment: .init(pairingPath: "/docs/aircard_pairing.plist", tunnelActive: true),
+            prepare: { counter.value += 1 }
+        )
+        _ = try await adapter.read([toneFile(name: "A.caf", path: "/tones/A.caf")])
+        try await adapter.write([
+            ToneWrite(name: "A.caf", path: "/tones/A.caf", data: Data("x".utf8), backupBeforeOverwrite: false)
+        ])
+        XCTAssertEqual(counter.value, 2)
+    }
+
+    func testProbeSeesPairingImportWithoutRebuild() async {
+        // The adapter must read the current environment on every probe, so
+        // importing a pairing file takes effect at once. The app-layer tunnel
+        // flag is only a UI hint — the native transport opens its own tunnel —
+        // so probe goes ready as soon as a pairing file exists.
+        let state = LiveEnvState()
+        let environment = AirliftEnvironment(
+            pairingPath: { state.pairing },
+            tunnelActive: { state.tunnel }
+        )
+        let adapter = makeAdapter(environment: environment)
+
+        var probe = await adapter.probe()
+        XCTAssertEqual(probe, .needsPairing)
+
+        state.pairing = "/docs/aircard_pairing.plist"
+        probe = await adapter.probe()
+        XCTAssertEqual(probe, .ready, "pairing present is enough; tunnel flag is not a gate")
+    }
+
     // MARK: - Probe branches
 
     func testProbeNeedsPairingWhenNoPairingPath() async {
@@ -71,10 +115,13 @@ final class AirliftAdapterTests: XCTestCase {
         XCTAssertEqual(probe, .needsPairing)
     }
 
-    func testProbeTunnelDownWhenPairingExistsButNoTunnel() async {
+    func testProbeReadyWhenPairingExistsRegardlessOfTunnelFlag() async {
+        // The app-layer tunnel flag is a wizard UI hint, not an availability
+        // gate: a device log showed airlift reading/writing successfully while
+        // this flag was false. Reachability is proven by read(), not probe().
         let adapter = makeAdapter(environment: .init(pairingPath: "/docs/aircard_pairing.plist", tunnelActive: false))
         let probe = await adapter.probe()
-        XCTAssertEqual(probe, .tunnelDown)
+        XCTAssertEqual(probe, .ready)
     }
 
     func testProbeReadyWhenBothPresent() async {
@@ -213,6 +260,12 @@ final class AirliftAdapterTests: XCTestCase {
     ) -> AirliftAdapter {
         AirliftAdapter(bridge: bridge, environment: environment)
     }
+}
+
+/// Mutable, sendable holder so the live readers can be flipped mid-test.
+private final class LiveEnvState: @unchecked Sendable {
+    var pairing: String? = nil
+    var tunnel = false
 }
 
 // MARK: - Fake bridge

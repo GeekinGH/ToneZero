@@ -16,7 +16,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .hotd0g),
             toneState: .silencedVerified,
             lastResult: nil,
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: true
         )
         XCTAssertEqual(p.routeBadge, .direct)
@@ -30,7 +30,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .airlift),
             toneState: .original,
             lastResult: nil,
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: true // even if advertised, Airlift must not offer locking
         )
         XCTAssertEqual(p.routeBadge, .paired)
@@ -43,7 +43,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .none, probe: .unavailable(reason: "no route")),
             toneState: .untouched,
             lastResult: nil,
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: true
         )
         XCTAssertEqual(p.routeBadge, .none)
@@ -61,7 +61,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .hotd0g),
             toneState: .original,
             lastResult: .failed("routeUnavailable"),
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: true
         )
         XCTAssertEqual(p.failure?.reasonCode, "routeUnavailable")
@@ -73,7 +73,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .airlift),
             toneState: .original,
             lastResult: .failed("probeUnavailable:timeout"),
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: false
         )
         XCTAssertEqual(p.failure?.reasonCode, "probeUnavailable:timeout")
@@ -86,7 +86,7 @@ final class HomePresentationTests: XCTestCase {
                 snapshot: snapshot(route: .hotd0g),
                 toneState: .original,
                 lastResult: .failed(code),
-                systemBlocked: false,
+                routeBlocked: false,
                 lockSupported: true
             )
             XCTAssertTrue(p.failure?.offersRedetect == true, "\(code) should offer re-detect")
@@ -101,7 +101,7 @@ final class HomePresentationTests: XCTestCase {
                 snapshot: snapshot(route: .hotd0g),
                 toneState: .original,
                 lastResult: .failed(code),
-                systemBlocked: false,
+                routeBlocked: false,
                 lockSupported: true
             )
             XCTAssertFalse(p.failure?.offersRedetect == true, "\(code) must not offer re-detect")
@@ -114,7 +114,7 @@ final class HomePresentationTests: XCTestCase {
                 snapshot: snapshot(route: .hotd0g),
                 toneState: .silencedVerified,
                 lastResult: result,
-                systemBlocked: false,
+                routeBlocked: false,
                 lockSupported: true
             )
             XCTAssertNil(p.failure, "non-failed result must clear the failure card")
@@ -129,21 +129,21 @@ final class HomePresentationTests: XCTestCase {
                 snapshot: snapshot(route: .hotd0g),
                 toneState: kind,
                 lastResult: nil,
-                systemBlocked: false,
+                routeBlocked: false,
                 lockSupported: true
             )
             XCTAssertEqual(p.toneState, kind)
         }
     }
 
-    // MARK: - System blocked disables every action but keeps the badge
+    // MARK: - A blocked remembered route disables its actions but keeps the badge
 
-    func testSystemBlockedDisablesActionsWithoutChangingBadge() {
+    func testRouteBlockedDisablesActionsWithoutChangingBadge() {
         let p = HomePresenter.present(
             snapshot: snapshot(route: .hotd0g),
             toneState: .silencedVerified,
             lastResult: nil,
-            systemBlocked: true,
+            routeBlocked: true,
             lockSupported: true
         )
         XCTAssertEqual(p.routeBadge, .direct, "badge reflects remembered route even when blocked")
@@ -160,7 +160,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .hotd0g),
             toneState: .original,
             lastResult: nil,
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: false
         )
         XCTAssertFalse(noSupport.lockingAvailable)
@@ -169,7 +169,7 @@ final class HomePresentationTests: XCTestCase {
             snapshot: snapshot(route: .hotd0g, probe: .signatureMismatch),
             toneState: .original,
             lastResult: nil,
-            systemBlocked: false,
+            routeBlocked: false,
             lockSupported: true
         )
         XCTAssertFalse(notReady.lockingAvailable, "a non-ready remembered probe disables actions and lock")

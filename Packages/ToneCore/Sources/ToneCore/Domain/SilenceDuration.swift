@@ -13,13 +13,15 @@
 import Foundation
 
 /// The three lengths a release offers.
-public enum SilenceMode: String, CaseIterable, Sendable, Equatable {
+public enum SilenceMode: String, CaseIterable, Sendable, Equatable, Identifiable {
     /// Every tone at its own original length — the shipped behaviour.
     case original
     /// Generated at the encoder's floor: 0.02 s in, two packets out (~0.04 s).
     case generated
     /// The three fixed silent assets in the bundle (0.01 s / 0.02 s).
     case bundled
+
+    public var id: String { rawValue }
 }
 
 public enum SilenceDuration {

@@ -147,18 +147,6 @@ final class ToneZeroLog {
         openLogFile()
     }
 
-    /// Called after a failed operation: the in-memory buffer is written to disk
-    /// even when routine disk logging is off, so the evidence survives a kill
-    /// or an export. Does NOT change the user's setting.
-    func flushToDisk() {
-        lock.lock()
-        let buffer = lines
-        lock.unlock()
-        guard !buffer.isEmpty else { return }
-        writeToDisk(buffer)
-        append("log: memory buffer flushed to disk after a failure")
-    }
-
     /// Replaces the on-disk mirror with the given lines. Taking the lock avoids
     /// interleaving with concurrent FFI callbacks; swapping the whole file
     /// avoids duplicates when this runs more than once in a session.

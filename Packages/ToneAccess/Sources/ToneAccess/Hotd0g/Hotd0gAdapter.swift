@@ -63,14 +63,19 @@ public final class Hotd0gAdapter: ToneAccess, @unchecked Sendable {
         if signing.bundleMismatch {
             return .signatureMismatch
         }
+        // Explicit probes always re-search the carrier: a folder that appears
+        // in Files after launch, or iCloud Drive just switched on, must be
+        // picked up. A successful carrier is cached for the rest of this run;
+        // failures are never cached.
+        bridge.resetCarrier()
         let link = bridge.connect()
         guard link.ok else {
-            return .unavailable(reason: link.stage)
+            return .unavailable(reason: link.failureReason)
         }
         if let path = probePath {
             let read = await readOne(path)
             if !read.ok {
-                return .unavailable(reason: read.stage)
+                return .unavailable(reason: read.failureReason)
             }
         }
         return .ready

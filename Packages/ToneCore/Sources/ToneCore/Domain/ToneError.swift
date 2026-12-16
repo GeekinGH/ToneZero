@@ -39,6 +39,10 @@ public enum ToneError: Error, Sendable, Equatable {
         case needsPairing
         case lockingUnsupported
         case unsupportedOS
+        /// The native layer returned a failure whose text matched none of the
+        /// known causes. Kept distinct from `channelPatched` so the log and the
+        /// channel test can say "unrecognised reply" instead of a wrong verdict.
+        case unrecognizedResponse
     }
 }
 

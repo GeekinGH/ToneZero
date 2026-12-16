@@ -2,9 +2,8 @@
 //  ChannelDetectionTests.swift
 //  ToneUseCases
 //
-//  Wizard-probe scenarios: full business verification before remembering a
-//  route, rollback on failure, Airlift gating by OS, and a zero-probe daily
-//  path. Mirrors the acceptance演练 in the implementation plan.
+//  Wizard-probe scenarios: read-only reachability check before remembering a
+//  route, no device writes, Airlift gating by OS, and a zero-probe daily path.
 //
 
 import Foundation
@@ -17,20 +16,17 @@ final class ChannelDetectionTests: XCTestCase {
 
     // MARK: - Hotd0g probe
 
-    func testFullBusinessPassRemembersHotd0g() async {
+    func testReadableTonesRememberHotd0gWithoutWriting() async {
         let access = MockAccess(stored: [
             TestCatalog.start.name: TestCatalog.audible,
             TestCatalog.stop.name: TestCatalog.audible2
         ])
-        let services = successfulServices()
         let store = InMemoryRouteStore()
         let diagnostics = DiagMock()
 
         let result = await ChannelDetection().detectHotd0g(
             files: [TestCatalog.start, TestCatalog.stop],
             hotd0g: access,
-            services: services,
-            settings: plainSettings(),
             os: ios27,
             availability: fixedAvailability(true),
             routeStore: store,
@@ -41,7 +37,29 @@ final class ChannelDetectionTests: XCTestCase {
         XCTAssertFalse(result.needsAirliftSetup)
         XCTAssertEqual(store.load().route, AccessRoute.hotd0g)
         XCTAssertEqual(store.load().lastProbe, .ready)
-        XCTAssertEqual(access.events.filter { $0 == "write" }.count, 1)
+        // Detection is read-only: not a single tone file is written.
+        XCTAssertEqual(access.events.filter { $0 == "write" }.count, 0)
+    }
+
+    func testDetectionDoesNotMutateLockedTone() async {
+        let path = TestCatalog.start.systemPath
+        let access = MockAccess(
+            stored: [TestCatalog.start.name: TestCatalog.audible],
+            lockedPaths: [path]
+        )
+        let result = await ChannelDetection().detectHotd0g(
+            files: [TestCatalog.start],
+            hotd0g: access,
+            os: ios27,
+            availability: fixedAvailability(true),
+            routeStore: InMemoryRouteStore(),
+            diagnostics: DiagMock()
+        )
+
+        XCTAssertEqual(result.route, .hotd0g, "a locked file must not fail a read-only probe")
+        XCTAssertTrue(access.locked(path), "detection never touches the lock flag")
+        XCTAssertFalse(access.events.contains("unlock:\(path)"))
+        XCTAssertFalse(access.events.contains("lock:\(path)"))
     }
 
     func testProbeSignatureMismatchSuggestsAirliftWhenOSAllows() async {
@@ -51,8 +69,6 @@ final class ChannelDetectionTests: XCTestCase {
         let result = await ChannelDetection().detectHotd0g(
             files: [TestCatalog.start],
             hotd0g: access,
-            services: successfulServices(),
-            settings: plainSettings(),
             os: ios27,
             availability: fixedAvailability(true),
             routeStore: store,
@@ -71,8 +87,6 @@ final class ChannelDetectionTests: XCTestCase {
         let result = await ChannelDetection().detectHotd0g(
             files: [TestCatalog.start],
             hotd0g: access,
-            services: successfulServices(),
-            settings: plainSettings(),
             os: ios27,
             availability: fixedAvailability(false),
             routeStore: InMemoryRouteStore(),
@@ -83,17 +97,15 @@ final class ChannelDetectionTests: XCTestCase {
         XCTAssertFalse(result.needsAirliftSetup)
     }
 
-    func testWriteFailureRollsBackOriginals() async {
-        let original = TestCatalog.audible
-        let access = MockAccess(stored: [TestCatalog.start.name: original])
-        access.failWritesOnce = true
+    func testUnreadableToneFailsDetection() async {
+        // A required tone with no bytes means the extension does not cover the
+        // files — the channel must not be remembered.
+        let access = MockAccess(stored: [:])
         let store = InMemoryRouteStore()
 
         let result = await ChannelDetection().detectHotd0g(
             files: [TestCatalog.start],
             hotd0g: access,
-            services: successfulServices(),
-            settings: plainSettings(),
             os: ios27,
             availability: fixedAvailability(true),
             routeStore: store,
@@ -101,27 +113,16 @@ final class ChannelDetectionTests: XCTestCase {
         )
 
         XCTAssertEqual(result.route, AccessRoute.none)
-        XCTAssertEqual(result.failureCode, "writeFailed")
-        // The rollback write restored the audible original.
-        XCTAssertEqual(access.stored[TestCatalog.start.name], original)
+        XCTAssertEqual(result.failureCode, "originalMissing")
+        XCTAssertEqual(store.load().route, AccessRoute.none)
     }
 
-    func testVerifyFailureRestoresOriginals() async {
-        let original = TestCatalog.audible
-        let access = MockAccess(stored: [TestCatalog.start.name: original])
-        // Read-back returns the audible original after the write: verification
-        // cannot confirm silence, so the probe must fail and restore.
-        let services = SilenceService()
-        // The write succeeds but the read-back returns the original bytes —
-        // different from what was written and not silent — so verification
-        // fails and the probe must roll back.
-        access.readOverride = [TestCatalog.start.name: original]
-
+    func testReadFailureFailsDetection() async {
+        let access = MockAccess(stored: [TestCatalog.start.name: TestCatalog.audible])
+        access.readError = NSError(domain: "test", code: 1)
         let result = await ChannelDetection().detectHotd0g(
             files: [TestCatalog.start],
             hotd0g: access,
-            services: services,
-            settings: plainSettings(),
             os: ios27,
             availability: fixedAvailability(true),
             routeStore: InMemoryRouteStore(),
@@ -129,8 +130,63 @@ final class ChannelDetectionTests: XCTestCase {
         )
 
         XCTAssertEqual(result.route, AccessRoute.none)
-        XCTAssertEqual(result.failureCode, "verifyFailed")
-        XCTAssertEqual(access.stored[TestCatalog.start.name], original)
+        XCTAssertEqual(result.failureCode, "readFailed")
+    }
+
+    func testCanonicalProbeFailureCodesPassThrough() async {
+        for (reason, expected) in [
+            ("carrierMissing", "carrierMissing"),
+            ("libraryRefused", "libraryRefused"),
+            ("serviceUnavailable", "serviceUnavailable"),
+            ("serviceStuck", "serviceStuck"),
+        ] {
+            let access = MockAccess(stored: [:])
+            access.probeResult = .unavailable(reason: reason)
+            let store = InMemoryRouteStore()
+            let result = await ChannelDetection().detectHotd0g(
+                files: [TestCatalog.start],
+                hotd0g: access,
+                os: ios27,
+                availability: fixedAvailability(true),
+                routeStore: store,
+                diagnostics: DiagMock()
+            )
+            XCTAssertEqual(result.route, AccessRoute.none)
+            XCTAssertEqual(result.failureCode, expected)
+            XCTAssertTrue(result.needsAirliftSetup)
+            XCTAssertEqual(store.load().route, AccessRoute.none)
+        }
+    }
+
+    func testUnknownProbeReasonStaysNamespaced() async {
+        let access = MockAccess(stored: [:])
+        access.probeResult = .unavailable(reason: "timeout")
+        let result = await ChannelDetection().detectHotd0g(
+            files: [TestCatalog.start],
+            hotd0g: access,
+            os: ios27,
+            availability: fixedAvailability(true),
+            routeStore: InMemoryRouteStore(),
+            diagnostics: DiagMock()
+        )
+        XCTAssertEqual(result.failureCode, "probeUnavailable:timeout")
+    }
+
+    func testFailureClassificationIsIndependentOfOSVersion() async {
+        let access = MockAccess(stored: [:])
+        access.probeResult = .unavailable(reason: "carrierMissing")
+        let oldOS = OSVersionSnapshot(major: 18, minor: 7, patch: 8, build: "22H730")
+        let result = await ChannelDetection().detectHotd0g(
+            files: [TestCatalog.start],
+            hotd0g: access,
+            os: oldOS,
+            availability: fixedAvailability(true),
+            routeStore: InMemoryRouteStore(),
+            diagnostics: DiagMock()
+        )
+        XCTAssertEqual(result.failureCode, "carrierMissing",
+                       "the probe result, not the version number, names the failure")
+        XCTAssertEqual(result.route, .none)
     }
 
     // MARK: - Confirm / reset
@@ -199,15 +255,6 @@ final class ChannelDetectionTests: XCTestCase {
 
     private func fixedAvailability(_ value: Bool) -> FixedAvailability {
         FixedAvailability(value: value)
-    }
-
-    private func plainSettings() -> SettingsSnapshot {
-        .init(mode: .original, maximumSeconds: 0, lockEnabled: false, osBuild: "", language: "en")
-    }
-
-    private func successfulServices() -> SilenceService {
-        let service = SilenceService()
-        return service
     }
 }
 

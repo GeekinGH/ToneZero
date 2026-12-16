@@ -129,10 +129,9 @@ final class ToneZeroStatusStore: ObservableObject {
 
     @Published private(set) var record = Record()
 
-    /// Kept in Documents so it travels with the tone backup and can be exported.
+    /// Kept in the private ToneStorage folder next to the tone backup.
     nonisolated static var fileURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appending(path: "ToneZeroStatus.json")
+        ToneStorage.statusFileURL
     }
 
     private init() {

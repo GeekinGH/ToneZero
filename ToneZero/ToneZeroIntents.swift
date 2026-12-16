@@ -11,15 +11,47 @@
 
 import AppIntents
 import Foundation
+import ToneUseCases
 
 // MARK: - Shared runner
 
-/// Every intent goes through the service's queue rather than the engine, so a
-/// Shortcut and a screen tap share one chain — the device only tolerates one
-/// tone session at a time.
+/// The three device actions Shortcuts and `tonezero://` can invoke.
+enum ToneZeroIntentAction: String, Sendable {
+    case check, silence, restore
+}
+
+/// What one intent run reports back: a single line for Siri and Shortcuts.
+struct ToneZeroIntentOutcome: Sendable {
+    let ok: Bool
+    let summary: String
+}
+
+/// Every intent goes through the composition root's use cases. The state
+/// layer serializes operations, so a Shortcut and a screen tap share one chain
+/// — the device only tolerates one tone session at a time.
 private enum IntentRunner {
     static func run(_ action: ToneZeroIntentAction) async -> ToneZeroIntentOutcome {
-        await CallRecordingToneService.shared.runIntentAction(action)
+        let model = ToneScreenModel.shared
+        let result: UseCaseResult
+        switch action {
+        case .check:
+            result = await model.verifyStatus()
+        case .silence:
+            // On screen: the full run can read, back up and verify. In the
+            // background: cached bytes in one write, never a read. Mirrors the
+            // 2.1.6 split that keeps a locked-screen Shortcut inside its budget.
+            if await model.isOnScreen {
+                result = await model.applySilence()
+            } else {
+                result = await model.applyCachedSilence()
+            }
+        case .restore:
+            result = await model.restoreOriginals()
+        }
+        return ToneZeroIntentOutcome(
+            ok: result.state != .failed,
+            summary: model.intentSummary(result)
+        )
     }
 
     /// A Shortcut can only read one value out of an action, so the status and

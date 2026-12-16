@@ -23,7 +23,7 @@
 "This device or system version does not support the required access." = "This device or system version does not support the required access.";
 "Silence recording tone" = "Silence recording tone";
 "Original tones are backed up before the first change." = "Original tones are backed up before the first change.";
-"Start and stop sounds are replaced with equal-length silence." = "Start and stop sounds are replaced with equal-length silence.";
+"Start and stop disclosure tones are replaced with silence." = "Start and stop disclosure tones are replaced with silence.";
 "Changing the system language will force the original tones back." = "Changing the system language will force the original tones back.";
 "This app relies on non-public system behavior. Use it carefully." = "This app relies on non-public system behavior. Use it carefully.";
 "Operation Failed" = "Operation Failed";
@@ -97,8 +97,8 @@
 "Check tone status" = "Check tone status";
 "Checking the recording tone status" = "Checking the recording tone status. Do not exit the app.";
 "Tone Status" = "Tone Status";
-"The recording tones are silent on this device: %1$d files checked, the loudest sample is %2$@." = "The recording tones are silent on this device: %1$d files checked, the loudest sample is %2$@.";
-"The tones still have sound: %1$d of %2$d files are audible — %3$@, so the silence has not taken effect." = "The tones still have sound: %1$d of %2$d files are audible — %3$@, so the silence has not taken effect.";
+"The recording tones are silent on this device: peak %2$@ across %1$d checked." = "The recording tones are silent on this device: peak %2$@ across %1$d checked.";
+"The tones still have sound: %3$@ — %1$d audible of %2$d files checked, so the silence has not taken effect." = "The tones still have sound: %3$@ — %1$d audible of %2$d files checked, so the silence has not taken effect.";
 "List separator" = ", ";
 "Every tone file that could be read is silent, but %@ could not be checked, so this result is only partial. The last recorded state is unchanged." = "Every tone file that could be read is silent, but %@ could not be checked, so this result is only partial. The last recorded state is unchanged.";
 "The tone status could not be checked: no tone file could be read on this iOS release. The last change may or may not have taken effect." = "The tone status could not be checked: no tone file could be read on this iOS release. The last change may or may not have taken effect.";
@@ -135,7 +135,7 @@
 "An original-tone backup exists, but this version has no record of the change." = "An original-tone backup exists, but this version has no record of the change.";
 "The original tones are in place." = "The original tones are in place.";
 "Applied %@ · found original %@" = "Applied %@ · found original %@";
-"The tones on the device are original again. Silence was applied earlier, so either the device restarted or iOS regenerated them." = "The tones on the device are original again. Silence was applied earlier, so either the device restarted or iOS regenerated them.";
+"The tones on the device are original again. Silence was applied earlier, so either the device restarted or iOS regenerated them." = "The tones on the device are original again.\n\nSilence was applied earlier, so either the device restarted or iOS regenerated them.";
 "Check" = "Check";
 "Backup" = "Backup";
 "Silence" = "Silence";
@@ -223,11 +223,11 @@
 "Loopback Settings" = "Loopback Settings";
 
 "Legal notice" = "Legal notice";
-"In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement. Use only where lawful and with any required consent — you are responsible for compliance where you use this app." = "In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement. Use only where lawful and with any required consent — you are responsible for compliance where you use this app.";
+"In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement. Use only where lawful and with any required consent — you are responsible for compliance where you use this app." = "In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement.\n\nUse only where lawful and with any required consent — you are responsible for compliance where you use this app.";
 "System version not verified" = "System version not verified";
 "System version outside supported range" = "System version outside supported range";
-"%@ has not been tested with ToneZero. The tone files may or may not be readable. You can still try — nothing is written unless the read succeeds." = "%@ has not been tested with ToneZero. The tone files may or may not be readable. You can still try — nothing is written unless the read succeeds.";
-"%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable. You can still try at your own risk." = "%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable. You can still try at your own risk.";
+"%@ has not been tested with ToneZero. The tone files may or may not be readable. You can still try — nothing is written unless the read succeeds." = "%@ has not been tested with ToneZero. The tone files may or may not be readable.\n\nYou can still try — nothing is written unless the read succeeds.";
+"%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable. You can still try at your own risk." = "%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable.\n\nYou can still try at your own risk.";
 "Continue Anyway" = "Continue Anyway";
 "%@ has not been verified with ToneZero. Tap \"Continue Anyway\" on the home screen to try it — whether the tone files can be read is decided by the actual operation, not by this list." = "%@ has not been verified with ToneZero. Tap \"Continue Anyway\" on the home screen to try it — whether the tone files can be read is decided by the actual operation, not by this list.";
 "%@ is outside ToneZero's supported range, so the tone files are unlikely to be reachable. You can still tap \"Continue Anyway\" on the home screen and try." = "%@ is outside ToneZero's supported range, so the tone files are unlikely to be reachable. You can still tap \"Continue Anyway\" on the home screen and try.";
@@ -317,7 +317,7 @@
 "The original tones are not on this device. Change the system language once (Settings › General › Language & Region) to force iOS to regenerate them, then reopen ToneZero." = "The original tones are not on this device. Change the system language once (Settings › General › Language & Region) to force iOS to regenerate them, then reopen ToneZero.";
 "The recording tones were silenced. Change the system language once if you want the originals back." = "The recording tones were silenced. Change the system language once if you want the originals back.";
 "The tones on this device are already silent. Change the system language once to regenerate the originals, then back them up." = "The tones on this device are already silent. Change the system language once to regenerate the originals, then back them up.";
-"This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change." = "This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change.";
+"This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change." = "This writes silent tone files into the system recording-tone folder and overwrites what is there now.\n\nIf you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change.";
 "ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working. Saving a backup is optional: it gives you a one-tap restore, but changing the system language once also brings the originals back." = "ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working. Saving a backup is optional: it gives you a one-tap restore, but changing the system language once also brings the originals back.";
 "ToneZero writes silent files matched to the originals' format and length. A backup is optional — it gives you a one-tap restore. Without one, change the system language once to get the originals back." = "ToneZero writes silent files matched to the originals' format and length. A backup is optional — it gives you a one-tap restore. Without one, change the system language once to get the originals back.";
 "Reads the call-recording tones back and reports whether they are silent. Needs the loopback tunnel connected and a pairing file imported." = "Reads the call-recording tones back and reports whether they are silent. Needs the loopback tunnel connected and a pairing file imported.";
@@ -352,7 +352,7 @@
 "The log is empty." = "The log is empty.";
 "Read the log on the phone — no export, no other app. Each entry is a line; the newest one is at the bottom." = "Read the log on the phone — no export, no other app. Each entry is a line; the newest one is at the bottom.";
 "The recording tones were silenced from the cache, without reading them back. Use the Check action to confirm." = "The recording tones were silenced from the cache, without reading them back. Use the Check action to confirm.";
-"Locked-screen silence ready · cached %1$@ · %2$d files" = "Locked-screen silence ready · cached %1$@ · %2$d files";
+"Locked-screen silence ready · cached %1$@ · files: %2$d" = "Locked-screen silence ready · cached %1$@ · files: %2$d";
 "Locked-screen silence not ready · tap Silence once with the screen unlocked" = "Locked-screen silence not ready · tap Silence once with the screen unlocked";
 "Locked-screen silence not ready · %@" = "Locked-screen silence not ready · %@";
 "Files" = "Files";
@@ -390,7 +390,7 @@
 "Original length" = "Original length";
 "Forget the cached silence?" = "Forget the cached silence?";
 "Forget" = "Forget";
-"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device.";
+"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked.\n\nClearing cannot be undone, but the copy is rebuilt from the tones on the device.";
 "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again.";
 "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP.";
 "Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen)." = "Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen).";
@@ -399,7 +399,7 @@
 "Each tone at its own original length. The only combination confirmed on other devices." = "Each tone at its own original length. The only combination confirmed on other devices.";
 "The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices." = "The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices.";
 "Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS." = "Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS.";
-"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length.";
+"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "Experimental · only equal length has been confirmed on other devices.\n\nIf a recording fails, choose Original length.";
 "Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away." = "Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away.";
 "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed.";
 "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists.";
@@ -415,7 +415,7 @@
 "The remembered channel is unavailable. Re-detect to choose a channel again." = "The remembered channel is unavailable. Re-detect to choose a channel again.";
 "The app signature does not match what the direct channel needs. Re-detect to try the paired channel." = "The app signature does not match what the direct channel needs. Re-detect to try the paired channel.";
 "The paired channel needs a pairing file. Run setup to import one." = "The paired channel needs a pairing file. Run setup to import one.";
-"The paired channel needs the loopback tunnel. Enable it and re-detect." = "The paired channel needs the loopback tunnel. Enable it and re-detect.";
+"The paired channel could not reach the loopback tunnel. Connect to Wi-Fi, open LocalDevVPN and connect, then try again." = "The paired channel could not reach the loopback tunnel. Connect to Wi-Fi, open LocalDevVPN and connect, then try again.";
 "The operation could not be completed. Re-detect the channel and try again." = "The operation could not be completed. Re-detect the channel and try again.";
 
 "Detect a direct channel" = "Detect a direct channel";
@@ -438,5 +438,206 @@
 "The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks." = "The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks.";
 "Unlock before uninstalling" = "Unlock before uninstalling";
 "Enable locking" = "Enable locking";
-"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change.";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them.\n\nBefore you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change.";
 "Files unlocked" = "Files unlocked";
+"A required original tone is missing." = "A required original tone is missing.";
+"Backup archive created." = "Backup archive created.";
+"No tone file could be read." = "No tone file could be read.";
+"Only part of the tones could be read." = "Only part of the tones could be read.";
+"Restoring the original recording tones" = "Restoring the original recording tones";
+"Silence could not be generated for this device." = "Silence could not be generated for this device.";
+"Some tones could not be read, so the backup is incomplete." = "Some tones could not be read, so the backup is incomplete.";
+"The cached silence is not usable. Open ToneZero and silence once to rebuild it." = "The cached silence is not usable. Open ToneZero and silence once to rebuild it.";
+"The loopback connection dials this address. Leave it blank to use the built-in default (%@)." = "The loopback connection dials this address. Leave it blank to use the built-in default (%@).";
+"The operation could not be completed." = "The operation could not be completed.";
+"The original recording tones were backed up." = "The original recording tones were backed up.";
+"The original tones are already in place." = "The original tones are already in place.";
+"The original tones are not on this device. Change the system language once to regenerate them." = "The original tones are not on this device. Change the system language once to regenerate them.";
+"The original tones could not be backed up." = "The original tones could not be backed up.";
+"The original tones were regenerated." = "The original tones were regenerated.";
+"The recording tones are silent." = "The recording tones are silent.";
+"The remembered channel is unavailable. Re-detect the channel." = "The remembered channel is unavailable. Re-detect the channel.";
+"The silence could not be written." = "The silence could not be written.";
+"The tone files could not be read." = "The tone files could not be read.";
+"The tones on this device are already silent." = "The tones on this device are already silent.";
+"The tones still have sound: %@" = "The tones still have sound: %@";
+"There is no local backup to restore from." = "There is no local backup to restore from.";
+"ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again." = "ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again.";
+"Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero." = "Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero.";
+"Backup export" = "Backup export";
+"Channel" = "Channel";
+"Check connection" = "Check connection";
+"Clear history" = "Clear history";
+"Connection" = "Connection";
+"Connection works" = "Connection works";
+"First run decides which channel works on this device; later runs follow that channel. No version threshold is enforced." = "First run decides which channel works on this device; later runs follow that channel. No version threshold is enforced.";
+"LocalDevVPN does not work over cellular — connect to Wi-Fi first." = "LocalDevVPN does not work over cellular — connect to Wi-Fi first.";
+"Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first." = "Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first.";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock." = "Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them.\n\nBefore you uninstall or remove ToneZero, return here and unlock.";
+"Loopback settings" = "Loopback settings";
+"Make a short test call to confirm the beeps are gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again." = "Make a short test call to confirm the beeps are gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again.";
+"No pairing file yet. The paired channel needs one." = "No pairing file yet. The paired channel needs one.";
+"On iOS 27+ you can pair on the device itself: Settings › Privacy & Security › Developer Mode › Pair with ToneZero. The six-dot screen wants your unlock passcode, not the pairing code." = "On iOS 27+ you can pair on the device itself: Settings › Privacy & Security › Developer Mode › Pair with ToneZero. The six-dot screen wants your unlock passcode, not the pairing code.";
+"Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes." = "Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes.";
+"Open pairing setup" = "Open pairing setup";
+"Operation failed" = "Operation failed";
+"Pairing file" = "Pairing file";
+"Pairing lets ToneZero reach the system tone files through the paired channel." = "Pairing lets ToneZero reach the system tone files through the paired channel.";
+"Pairing setup" = "Pairing setup";
+"Reading the tones on the device…" = "Reading the tones on the device…";
+"Reads the disclosure tones currently installed, so you can compare them with the backup." = "Reads the disclosure tones currently installed, so you can compare them with the backup.";
+"Recording starts only after this file finishes, so a shorter silence starts the recording sooner. The choice reaches the device on the next silence run; the locked-screen copy is rebuilt straight away." = "Recording starts only after this file finishes, so a shorter silence starts the recording sooner.\n\nThe choice reaches the device on the next silence run; the locked-screen copy is rebuilt straight away.";
+"Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere.";
+"Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation. Changing the system language forces the original tones back." = "Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation.\n\nChanging the system language forces the original tones back.";
+"Tap the button to read the tones installed on the device now." = "Tap the button to read the tones installed on the device now.";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes." = "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked.\n\nRebuilt on the device when the length or mode changes.";
+"The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular." = "The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular.";
+"The remembered channel does not support locking. This is a channel capability, not a setting." = "The remembered channel does not support locking. This is a channel capability, not a setting.";
+"This system version is not verified" = "This system version is not verified";
+"ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working." = "ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working.";
+"Tones on the device" = "Tones on the device";
+"Working" = "Working";
+
+/* 3.1 — verification peaks, cache/backup boundaries, manual channel selection */
+"Apply silence to recording tones?" = "Apply silence to recording tones?";
+"Restore original tones?" = "Restore original tones?";
+"File locking is on. The originals must be unlocked to be written back, so they will be unlocked and left unlocked after the restore." = "File locking is on. The originals must be unlocked to be written back, so they will be unlocked and left unlocked after the restore.";
+"The tones were already silent. The lock-screen silence copy was rebuilt." = "The tones were already silent. The lock-screen silence copy was rebuilt.";
+"The tones are already silent, but the original-tone backup is missing. Change the system language once to let iOS rebuild the originals, then back them up." = "The tones are already silent, but the original-tone backup is missing. Change the system language once to let iOS rebuild the originals, then back them up.";
+"Switch channel?" = "Switch channel?";
+"Test & switch" = "Test & switch";
+"Use direct channel" = "Use direct channel";
+"Use paired channel" = "Use paired channel";
+"Pick a channel to test it. ToneZero reads the tones through it first and keeps the current channel if the test fails." = "Pick a channel to test it. ToneZero reads the tones through it first and keeps the current channel if the test fails.";
+"ToneZero will probe and read the tones through this channel first. Nothing is written, and a channel that cannot reach the tones is not selected. The current channel stays active if the test fails." = "ToneZero will probe and read the tones through this channel first.\n\nNothing is written, and a channel that cannot reach the tones is not selected. The current channel stays active if the test fails.";
+"The remembered channel lives inside the app. Uninstalling or reinstalling clears it, so the first run will ask you to detect a channel again." = "The remembered channel lives inside the app.\n\nUninstalling or reinstalling clears it, so the first run will ask you to detect a channel again.";
+"%@ selected · tone files read to confirm: %d." = "%@ selected · tone files read to confirm: %d.";
+"The tone files could not be read through this channel, so it was not selected." = "The tone files could not be read through this channel, so it was not selected.";
+"Not all tone files could be read through this channel, so it was not selected." = "Not all tone files could be read through this channel, so it was not selected.";
+"The channel did not respond. Run setup to detect a channel again." = "The channel did not respond. Run setup to detect a channel again.";
+"ToneZero began as a rework of AirBeep (GPL-3.0). It keeps AirBeep's pairing, loopback tunnel and container-access pipeline, but replaces the fixed bundled silence with silence generated from this device's own tone — the fixed files could stop call recording. ToneZero is a separate project, not an AirBeep release." = "ToneZero began as a rework of AirBeep (GPL-3.0). It keeps AirBeep's pairing, loopback tunnel and container-access pipeline, but replaces the fixed bundled silence with silence generated from this device's own tone — the fixed files could stop call recording. ToneZero is a separate project, not an AirBeep release.";
+
+/* 3.1 — lock toggle reflects the device's real lock state */
+"The switch shows whether the files are locked right now, read from the device. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write and restores the original lock state afterwards." = "The switch shows whether the files are locked right now, read from the device. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first.\n\nToneZero unlocks automatically before each write and restores the original lock state afterwards.";
+
+/* 3.2 — read-only detection, wizard mode choice, channel section clarity, pairing errors */
+"Current channel" = "Current channel";
+"Change Log" = "Change Log";
+"Pairing Setup" = "Pairing Setup";
+"Choose the silence length" = "Choose the silence length";
+"Recording starts only after the silence finishes, so a shorter silence starts recording sooner. You can change this later in Settings." = "Recording starts only after the silence finishes, so a shorter silence starts recording sooner. You can change this later in Settings.";
+"Detect channel automatically" = "Detect channel automatically";
+"Recommended for the first run. The guide picks the silence length and tests which channel can reach the tones. Run it again any time to re-check." = "Recommended for the first run. The guide picks the silence length and tests which channel can reach the tones.\n\nRun it again any time to re-check.";
+"Or choose a channel yourself. ToneZero reads the tones through it first and keeps the current channel if the test fails; nothing is written." = "Or choose a channel yourself. ToneZero reads the tones through it first and keeps the current channel if the test fails; nothing is written.";
+"Pairing is already in progress." = "Pairing is already in progress.";
+"Local Network permission is off. Enable it in Settings › ToneZero › Local Network." = "Local Network permission is off. Enable it in Settings › ToneZero › Local Network.";
+"Pairing produced an empty file. Approve the pairing request, then try again." = "Pairing produced an empty file. Approve the pairing request, then try again.";
+
+/* 3.3 — locked files are unreachable through the paired channel */
+
+/* 3.0 phase 1 — 2.x upgrade guide, pairing import validation, pairing cancel */
+"Updated to ToneZero 3" = "Updated to ToneZero 3";
+"Your original-tone backup, pairing record and saved preferences from the previous version were kept. This update adds the silence-length choice and the locked-screen cache — review the steps below; nothing on the device is changed until you run Silence." = "Your original-tone backup, pairing record and saved preferences from the previous version were kept. This update adds the silence-length choice and the locked-screen cache — review the steps below; nothing on the device is changed until you run Silence.";
+"The legal notice you accepted in the earlier version still applies: use the app only where lawful and with any required consent." = "The legal notice you accepted in the earlier version still applies: use the app only where lawful and with any required consent.";
+"A pairing file from the previous version was kept. If the direct channel does not work, the paired channel is adopted without pairing again." = "A pairing file from the previous version was kept. If the direct channel does not work, the paired channel is adopted without pairing again.";
+"Your previous backup and pairing record are already in place." = "Your previous backup and pairing record are already in place.";
+"Cancel pairing" = "Cancel pairing";
+"The pairing file could not be read." = "The pairing file could not be read.";
+"That file is not a pairing record. Choose a pairing plist exported from a pairing tool." = "That file is not a pairing record. Choose a pairing plist exported from a pairing tool.";
+"The tone files were written, but the change could not be confirmed. Open ToneZero and check the status." = "The tone files were written, but the change could not be confirmed. Open ToneZero and check the status.";
+"The tone files were written, but the file lock could not be restored. Check the lock state in Settings." = "The tone files were written, but the file lock could not be restored. Check the lock state in Settings.";
+"Exporting…" = "Exporting…";
+
+/* 3.3 — hotd0g carrier, signature and probe failure guidance */
+"The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first. You can also use the paired channel." = "The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first. You can also use the paired channel.";
+"The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again. You can also use the paired channel." = "The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again. You can also use the paired channel.";
+"The system refused access to the tone folder on this device. Use the paired channel instead." = "The system refused access to the tone folder on this device. Use the paired channel instead.";
+"The system service the direct channel uses is not responding. Restart the iPhone and test again; if it still fails, use the paired channel." = "The system service the direct channel uses is not responding. Restart the iPhone and test again; if it still fails, use the paired channel.";
+"The system service the direct channel uses is stuck. Restart the iPhone and test again; if it still fails, use the paired channel." = "The system service the direct channel uses is stuck. Restart the iPhone and test again; if it still fails, use the paired channel.";
+"A required system tone file is missing on this device, so the direct channel cannot be verified. Use the paired channel or check the device." = "A required system tone file is missing on this device, so the direct channel cannot be verified. Use the paired channel or check the device.";
+"The direct channel could not read the system tones on this device. Use the paired channel." = "The direct channel could not read the system tones on this device. Use the paired channel.";
+
+/* build 53 — channel picker, capability-scoped settings, transient results, wizard silence step, paired-channel window */
+"In range — supported" = "In range — supported";
+"Not verified on this release." = "Not verified on this release.";
+"Outside its range (iOS/iPadOS 18.1–27.2 beta 2)." = "Outside its range (iOS/iPadOS 18.1–27.2 beta 2).";
+"Apple closed AirTraffic in iOS 27.2 beta 3 — use the direct channel." = "Apple closed AirTraffic in iOS 27.2 beta 3 — use the direct channel.";
+"The paired channel is only supported through iOS/iPadOS 27.2 beta 2. On this release, use the direct channel." = "The paired channel is only supported through iOS/iPadOS 27.2 beta 2. On this release, use the direct channel.";
+"Pairing setup, loopback settings and the pairing file are used only by the paired channel. Choose the paired channel above to prepare them." = "Pairing setup, loopback settings and the pairing file are used only by the paired channel.\n\nChoose the paired channel above to prepare them.";
+"The direct channel is not decided by the iOS version — the wizard tests it on this device. The paired channel works only on iOS/iPadOS 18.1–27.2 beta 2." = "The direct channel is not decided by the iOS version — the wizard tests it on this device. The paired channel works only on iOS/iPadOS 18.1–27.2 beta 2.";
+"Tone files locked" = "Tone files locked";
+"Tone files not locked" = "Tone files not locked";
+"Locking not available on the paired channel" = "Locking not available on the paired channel";
+"The paired channel is not available" = "The paired channel is not available";
+"%@ cannot use the paired channel: Apple closed AirTraffic in iOS 27.2 beta 3. Re-detect the channel; the direct channel is tested separately on this device." = "%1$@ cannot use the paired channel: Apple closed AirTraffic in iOS 27.2 beta 3.\n\nRe-detect the channel; the direct channel is tested separately on this device.";
+"The paired channel is not available on this iOS release. Re-detect the channel and use the direct channel." = "The paired channel is not available on this iOS release. Re-detect the channel and use the direct channel.";
+"The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first." = "The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first.";
+"The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again." = "The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again.";
+"The system refused access to the tone folder on this device." = "The system refused access to the tone folder on this device.";
+"The system service the direct channel uses is not responding. Restart the iPhone and test again." = "The system service the direct channel uses is not responding. Restart the iPhone and test again.";
+"The system service the direct channel uses is stuck. Restart the iPhone and test again." = "The system service the direct channel uses is stuck. Restart the iPhone and test again.";
+"A required system tone file is missing on this device, so the direct channel cannot be verified." = "A required system tone file is missing on this device, so the direct channel cannot be verified.";
+"The direct channel could not read the system tones on this device." = "The direct channel could not read the system tones on this device.";
+"You can also try the paired channel." = "You can also try the paired channel.";
+"Direct channel test failed, and the paired channel is not available on this iOS release." = "Direct channel test failed, and the paired channel is not available on this iOS release.";
+"Silence the recording tones" = "Silence the recording tones";
+"ToneZero backs up the original tones first, then writes the silent copies using the length you chose. This is the step that changes the tones on this iPhone." = "ToneZero backs up the original tones first, then writes the silent copies using the length you chose. This is the step that changes the tones on this iPhone.";
+"Original tones are already backed up." = "Original tones are already backed up.";
+"The originals are backed up automatically before the first change." = "The originals are backed up automatically before the first change.";
+"Apply silence" = "Apply silence";
+"Apply silence again" = "Apply silence again";
+"On the last step you can make a short test call to confirm the spoken disclosure is gone and call recording still works." = "On the last step you can make a short test call to confirm the spoken disclosure is gone and call recording still works.";
+"No channel is available yet" = "No channel is available yet";
+"The direct channel test did not pass, and the paired channel is not available on this iOS release. You can re-run the channel test later in Settings." = "The direct channel test did not pass, and the paired channel is not available on this iOS release. You can re-run the channel test later in Settings.";
+
+/* build 54 — status eyebrows, unlock note, redesign notes */
+"Action needed" = "Action needed";
+"Recheck due" = "Recheck due";
+"Confirmed" = "Confirmed";
+"Applied" = "Applied";
+"Original" = "Original";
+"Not started" = "Not started";
+"Good to know" = "Good to know";
+"Unlock in Settings" = "Unlock in Settings";
+"Unlock before uninstalling ToneZero. A locked tone stays silent and iOS cannot rebuild it." = "Unlock before uninstalling ToneZero. A locked tone stays silent and iOS cannot rebuild it.";
+
+/* build 55 — paired-channel read failure reasons */
+"The paired channel cannot read the tone files while they are locked. Unlock them on the direct channel first." = "The paired channel cannot read the tone files while they are locked. Unlock them on the direct channel first.";
+"The paired channel did not respond as expected. Check Pairing setup, then try again." = "The paired channel did not respond as expected. Check Pairing setup, then try again.";
+
+/* build 56 — always-dark palette, home lock control, wizard channel choice & lock option, compatibility details, paragraph breaks */
+"Lock" = "Lock";
+"Unlock" = "Unlock";
+"Lock the tone files?" = "Lock the tone files?";
+"Locking the tone files" = "Locking the tone files";
+"Unlocking the tone files" = "Unlocking the tone files";
+"Tone files locked." = "Tone files locked.";
+"Tone files unlocked." = "Tone files unlocked.";
+"Some tone files could not be changed." = "Some tone files could not be changed.";
+"Locking is not available on this channel." = "Locking is not available on this channel.";
+"Lock the tone files after applying silence" = "Lock the tone files after applying silence";
+"Silence was applied, but the tone files could not be locked." = "Silence was applied, but the tone files could not be locked.";
+"Direct channel works on this device. The paired channel is also available on this iOS release — choose the one to set up." = "Direct channel works on this device. The paired channel is also available on this iOS release — choose the one to set up.";
+"Detected and works on this device. No pairing or tunnel needed." = "Detected and works on this device. No pairing or tunnel needed.";
+"Available on this iOS release. Needs pairing and the loopback tunnel." = "Available on this iOS release. Needs pairing and the loopback tunnel.";
+"Works on this device" = "Works on this device";
+"Not available on this device" = "Not available on this device";
+"Not tested yet" = "Not tested yet";
+"Direct channel (hotd0g) is tested upstream on iOS 15.0–27.3 (RC). ToneZero does not gate it by a version number: this verdict comes from the last on-device test, and later iOS releases may still work." = "Direct channel (hotd0g) is tested upstream on iOS 15.0–27.3 (RC). ToneZero does not gate it by a version number: this verdict comes from the last on-device test, and later iOS releases may still work.";
+"Paired channel (Airlift/AirTraffic) works only on iOS/iPadOS 18.1–27.2 beta 2. Outside that window Apple closed AirTraffic, so use the direct channel." = "Paired channel (Airlift/AirTraffic) works only on iOS/iPadOS 18.1–27.2 beta 2. Outside that window Apple closed AirTraffic, so use the direct channel.";
+"AirBeep reference" = "AirBeep reference";
+"ToneZero silences the spoken call-recording notice iOS plays when a recording starts and ends. Recording itself keeps working." = "ToneZero silences the spoken call-recording notice iOS plays when a recording starts and ends. Recording itself keeps working.";
+"Make a short test call to confirm the spoken notice is gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again." = "Make a short test call to confirm the spoken notice is gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again.";
+
+/* build 58 — accurate "cannot be removed" caveat wording, clearer lock action labels */
+"The three “du… du… du…” countdown beeps and the short “dang” at the start of a recording, and the periodic tone during a long call, are played by iOS from the read-only system volume and cannot be removed. To avoid the periodic tone, keep a single recording to roughly 4 minutes or less." = "The three “du… du… du…” countdown beeps and the short “dang” at the start of a recording, and the periodic tone during a long call, are played by iOS from the read-only system volume and cannot be removed. To avoid the periodic tone, keep a single recording to roughly 4 minutes or less.";
+"Lock now" = "Lock now";
+
+/* build 59 — motion status in System compatibility, Reduce Motion explanation */
+"Motion effects" = "Motion effects";
+"Full motion" = "Full motion";
+"Reduced by system" = "Reduced by system";
+"Reduce Motion is on in iOS Settings, so ToneZero keeps its animations still (the wordmark and the success scenes). To see them, turn off Settings › Accessibility › Motion › Reduce Motion." = "Reduce Motion is on in iOS Settings, so ToneZero keeps its animations still (the wordmark and the success scenes). To see them, turn off Settings › Accessibility › Motion › Reduce Motion.";
+
+/* build 60 — wizard: environment step only for the paired channel */
+"This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it." = "This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it.";

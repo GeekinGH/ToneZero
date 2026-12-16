@@ -43,6 +43,10 @@ final class MockAccess: ToneAccess, @unchecked Sendable {
     var writeError: Error?
     var lockError: Error?
     var probeResult: AccessProbe = .ready
+    /// Per-path failures injected during the transaction so partial unlock /
+    /// re-lock states can be exercised without failing every lock call.
+    var unlockFailurePaths: Set<String> = []
+    var relockFailurePaths: Set<String> = []
 
     /// Interactions in order, e.g. "unlock:/p", "write", "lock:/p".
     private(set) var events: [String] = []
@@ -96,6 +100,8 @@ final class MockAccess: ToneAccess, @unchecked Sendable {
     func setLocked(_ path: String, _ locked: Bool) async throws {
         events.append("\(locked ? "lock" : "unlock"):\(path)")
         if lockError != nil { throw MockError.injected }
+        if locked, relockFailurePaths.contains(path) { throw MockError.injected }
+        if !locked, unlockFailurePaths.contains(path) { throw MockError.injected }
         lockState[path] = locked
     }
 
@@ -155,17 +161,21 @@ final class BackupMock: BackupStoring, @unchecked Sendable {
 
 final class CacheMock: SilenceCacheStoring, @unchecked Sendable {
     var ready: Bool = true
+    var tones: [String: Data] = [:]
     private(set) var saveCount = 0
     private(set) var savedTones: [(String, Data, String?)] = []
     private(set) var clearCount = 0
+    var appliedMode: SilenceMode? = nil
 
     func isReady() -> Bool { ready }
-    func snapshot() -> [String: Data] { [:] }
+    func snapshot() -> [String: Data] { tones }
     func save(tones: [(name: String, data: Data, sourceHash: String?)]) throws {
         saveCount += 1
         savedTones = tones.map { ($0.name, $0.data, $0.sourceHash) }
     }
     func clear() { clearCount += 1; saveCount = 0 }
+    func recordedAppliedMode() -> SilenceMode? { appliedMode }
+    func setAppliedMode(_ mode: SilenceMode) { appliedMode = mode }
 }
 
 struct Settings: SettingsReading, Sendable {
@@ -180,9 +190,9 @@ final class StatusMock: StatusReporting, @unchecked Sendable {
     private(set) var appliedReadBack: [Bool] = []
     private(set) var restored = 0
     private(set) var verified: [Bool] = []
-    func noteApplied(readBack: Bool) { appliedReadBack.append(readBack) }
-    func noteRestored() { restored += 1 }
-    func noteVerified(silenced: Bool) { verified.append(silenced) }
+    func noteApplied(readBack: Bool) async { appliedReadBack.append(readBack) }
+    func noteRestored() async { restored += 1 }
+    func noteVerified(silenced: Bool) async { verified.append(silenced) }
 }
 
 final class DiagMock: DiagnosticRecording, @unchecked Sendable {
@@ -196,9 +206,25 @@ final class DiagMock: DiagnosticRecording, @unchecked Sendable {
 final class SilenceService: SilenceServicing, @unchecked Sendable {
     var audibleMarkers: [Data] = [TestCatalog.audible, TestCatalog.audible2]
     var generateError: Bool = false
+    /// Bundled bytes returned for the "bundled" mode. nil = asset unavailable.
+    var bundledBytes: Data? = TestCatalog.silence
+    /// Records the target duration passed to generate, so tests can assert the
+    /// mode reached the generator.
+    var lastTargetDuration: Double?
+    var generateCallCount = 0
 
     func isSilent(_ data: Data, pathExtension: String) -> Bool {
         !audibleMarkers.contains(data)
+    }
+
+    /// Deterministic peaks for tests: audible markers read loud, everything
+    /// else reads as digital silence.
+    func peakLabel(_ data: Data, pathExtension: String) -> String? {
+        peakDBFS(data, pathExtension: pathExtension).map { String(format: "%.1f dB", $0) }
+    }
+
+    func peakDBFS(_ data: Data, pathExtension: String) -> Double? {
+        audibleMarkers.contains(data) ? -3.5 : -120
     }
 
     func generate(
@@ -206,8 +232,14 @@ final class SilenceService: SilenceServicing, @unchecked Sendable {
         pathExtension: String,
         targetDuration: Double?
     ) throws -> Data? {
+        generateCallCount += 1
+        lastTargetDuration = targetDuration
         guard !generateError, original != nil else { return nil }
         return TestCatalog.silence
+    }
+
+    func bundledData(for file: ToneFile) -> Data? {
+        bundledBytes
     }
 }
 

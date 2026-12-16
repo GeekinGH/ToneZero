@@ -2,11 +2,14 @@
 //  ChannelDetection.swift
 //  ToneUseCases
 //
-//  The wizard's one-time channel probe. Unlike a connectivity check, this
-//  runs the WHOLE business on hotd0g: read originals → generate matching
-//  silence → write → read back + waveform verify. Only a verified round trip
-//  earns route = .hotd0g. On failure the originals are written back first,
-//  then the wizard is told whether Airlift is an option on this OS.
+//  The wizard's one-time channel probe. hotd0g's XPC handshake hands back a
+//  read-write sandbox extension for the tone directory: if we can reach the
+//  directory and read the required tones, the channel is usable. The probe is
+//  therefore READ-ONLY — it never writes a tone file, so detection leaves the
+//  device byte-for-byte untouched and no "probe silence" spec can leak onto
+//  the device. Once the route is remembered, daily operations write using the
+//  silence mode the user chose in the wizard; that generation lives in its own
+//  use case and is not part of channel detection.
 //
 //  This case is the ONLY writer of the persisted route. Daily operations read
 //  it through AccessSnapshot and never re-probe or auto-switch.
@@ -36,21 +39,21 @@ public struct ChannelDetection: Sendable {
 
     public init() {}
 
-    /// Runs the full hotd0g business once. On any failure the originals are
-    /// restored before returning, so a failed probe never leaves the device
-    /// half-silenced.
+    /// Checks whether hotd0g can reach the tone directory, read-only. The
+    /// XPC handshake already yields a read-write extension, so reaching and
+    /// reading the required tones is proof the channel is usable; writing a
+    /// probe silence would only risk leaving a stray spec on the device.
+    /// The chosen silence mode is applied later by ApplySilence, not here.
     public func detectHotd0g(
         files: [ToneFile],
         hotd0g: any ToneAccess,
-        services: SilenceServicing,
-        settings: SettingsSnapshot,
         os: OSVersionSnapshot,
         availability: AirliftAvailabilityChecking,
         routeStore: RouteStoring,
         diagnostics: DiagnosticRecording
     ) async -> DetectionResult {
         // 1. Connectivity/signature gate. A mismatch or unavailable channel
-        //    never reaches the write path.
+        //    never reaches the read path.
         let probe = await hotd0g.probe()
         guard probe == .ready else {
             let code = detectionProbeCode(probe)
@@ -61,8 +64,9 @@ public struct ChannelDetection: Sendable {
             )
         }
 
-        // 2. Read every required original. Generation needs a real format
-        //    template — a silent file in the wrong spec can disable recording.
+        // 2. Read every required tone. A readable directory with the required
+        //    files present means the granted extension covers the tones, so
+        //    the channel can also write them when the user applies silence.
         let read: [String: Data]
         do {
             read = try await hotd0g.read(files)
@@ -73,61 +77,16 @@ public struct ChannelDetection: Sendable {
                 diagnostics: diagnostics, operation: "detect"
             )
         }
-        let originals = alignedRead(read, for: files)
-        guard allRequiredReadable(originals, for: files) else {
+        let tones = alignedRead(read, for: files)
+        guard allRequiredReadable(tones, for: files) else {
             return finish(
                 .init(route: .none, needsAirliftSetup: false, failureCode: "originalMissing"),
                 os: os, availability: availability, routeStore: routeStore,
                 diagnostics: diagnostics, operation: "detect"
             )
         }
-        guard let silence = rebuild(from: originals, files: files, services: services) else {
-            return finish(
-                .init(route: .none, needsAirliftSetup: false, failureCode: "generationFailed"),
-                os: os, availability: availability, routeStore: routeStore,
-                diagnostics: diagnostics, operation: "detect"
-            )
-        }
 
-        // 3. Write the generated silence, then require a waveform-confirmed
-        //    read-back. This is the actual capability test.
-        let payload = writePayload(silence, for: files)
-        let transaction = LockAwareWrite()
-        var verified = false
-        do {
-            let report = try await transaction.run(
-                payload,
-                purpose: .apply,
-                settings: settings,
-                access: hotd0g,
-                verify: { [files, silence, services, hotd0g] in
-                    guard let readBack = try? await hotd0g.read(files) else { return false }
-                    return verifiedSilence(readBack, for: files, expected: silence, using: services)
-                }
-            )
-            verified = report.verified
-        } catch {
-            await rollback(originals, files: files, access: hotd0g)
-            return finish(
-                .init(route: .none, needsAirliftSetup: false, failureCode: "writeFailed"),
-                os: os, availability: availability, routeStore: routeStore,
-                diagnostics: diagnostics, operation: "detect"
-            )
-        }
-
-        guard verified else {
-            // Read-back disagreed: restore originals so the probe leaves no
-            // trace, then treat hotd0g as unavailable.
-            await rollback(originals, files: files, access: hotd0g)
-            return finish(
-                .init(route: .none, needsAirliftSetup: false, failureCode: "verifyFailed"),
-                os: os, availability: availability, routeStore: routeStore,
-                diagnostics: diagnostics, operation: "detect"
-            )
-        }
-
-        // 4. Full business passed — remember the route. No further probe on
-        //    any later operation.
+        // 3. Read-through succeeded — remember the route. Nothing was written.
         let result = DetectionResult(route: .hotd0g)
         routeStore.save(.init(route: result.route, lastProbe: .ready))
         diagnostics.record(.init(operation: "detect", detail: "hotd0gReady"))
@@ -177,67 +136,24 @@ public struct ChannelDetection: Sendable {
         return result
     }
 
-    /// Writes back the bytes read before the probe. Uses `.restore` purpose so
-    /// no lock is applied — the device must be left exactly as found.
-    private func rollback(
-        _ originals: [Data?],
-        files: [ToneFile],
-        access: any ToneAccess
-    ) async {
-        let payload = writePayload(originals, for: files)
-        let settings = SettingsSnapshot(
-            mode: .original, maximumSeconds: 0, lockEnabled: false,
-            osBuild: "", language: ""
-        )
-        _ = try? await LockAwareWrite().run(
-            payload,
-            purpose: .restore,
-            settings: settings,
-            access: access,
-            verify: { false }
-        )
-    }
-
-    private func rebuild(
-        from originals: [Data?],
-        files: [ToneFile],
-        services: SilenceServicing
-    ) -> [Data?]? {
-        guard originals.count == files.count else { return nil }
-        return zip(files, originals).map { file, data in
-            guard let data, !data.isEmpty else { return nil }
-            return try? services.generate(
-                matching: data,
-                pathExtension: file.originalExtension,
-                targetDuration: nil
-            )
-        }
-    }
-
     private func detectionProbeCode(_ probe: AccessProbe) -> String {
         switch probe {
         case .ready: return "probeReady"
-        case .unavailable(let reason): return "probeUnavailable:\(reason)"
+        case .unavailable(let reason):
+            // Canonical direct-channel failure codes pass through verbatim so
+            // the wizard can explain the actual cause. Legacy transport words
+            // stay namespaced.
+            if Self.canonicalFailureCodes.contains(reason) { return reason }
+            return "probeUnavailable:\(reason)"
         case .signatureMismatch: return "signatureMismatch"
         case .needsPairing: return "needsPairing"
         case .tunnelDown: return "tunnelDown"
         }
     }
-}
 
-/// Waveform re-check after a probe write: byte equality or an actually-silent
-/// re-encode both count as verified. Pure helper shared by the case.
-private func verifiedSilence(
-  _ readBack: [String: Data],
-  for files: [ToneFile],
-  expected: [Data?],
-  using services: SilenceServicing
-) -> Bool {
-    let actual = alignedRead(readBack, for: files)
-    return zip(files, expected).enumerated().allSatisfy { index, pair in
-        let (file, wanted) = pair
-        guard let wanted else { return true }
-        guard let got = actual.indices.contains(index) ? actual[index] : nil else { return false }
-        return got == wanted || services.isSilent(got, pathExtension: file.originalExtension)
-    }
+    static let canonicalFailureCodes: Set<String> = [
+        "signatureMismatch", "carrierMissing", "libraryRefused",
+        "serviceUnavailable", "serviceStuck", "originalMissing",
+        "readFailed", "grantDenied"
+    ]
 }

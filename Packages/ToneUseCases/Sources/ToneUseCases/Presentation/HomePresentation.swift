@@ -116,18 +116,20 @@ public enum HomePresenter {
     ///   - toneState: the status journal's conclusion, translated by the App.
     ///   - lastResult: the most recent use-case result, if any. A `.failed`
     ///     result produces a structured reason; anything else clears it.
-    ///   - systemBlocked: whether the OS has closed the file channel — every
-    ///     device action is disabled regardless of route.
+    ///   - routeBlocked: whether the remembered route is blocked by the OS —
+    ///     for example a paired route on a release where Apple closed
+    ///     AirTraffic. It only affects that remembered route; the direct
+    ///     route is never blocked by an OS version.
     ///   - lockSupported: whether the remembered channel advertises locking.
     public static func present(
         snapshot: AccessSnapshot,
         toneState: ToneStateKind,
         lastResult: UseCaseResult?,
-        systemBlocked: Bool,
+        routeBlocked: Bool,
         lockSupported: Bool
     ) -> HomePresentation {
         let badge = routeBadge(for: snapshot.route)
-        let usable = snapshot.isUsable && !systemBlocked
+        let usable = snapshot.isUsable && !routeBlocked
         let showsGuide = snapshot.route == .none
 
         var failure: FailurePresentation?

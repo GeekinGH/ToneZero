@@ -1,4 +1,5 @@
 import SwiftUI
+import ToneAccess
 
 @main
 struct ToneZeroApp: App {
@@ -12,9 +13,23 @@ struct ToneZeroApp: App {
                 + " at \(ToneZeroLog.stamp())"
         )
 
+        // Migrate the old Documents layout (2.x and pre-build50 3.0 betas)
+        // before anything reads the pairing record or status journal. The
+        // original-tone backup stays in Documents/ToneZeroBackups and is what
+        // exposes the app folder in Files for the direct channel's carrier.
+        let migratedLegacyLayout = ToneStorage.migrateLegacyLayoutIfNeeded()
+        ToneZeroOnboarding.noteLegacyDataMigrated(migratedLegacyLayout)
+        ToneZeroLog.shared.append(
+            "log: storage ready (private=\(ToneStorage.directory.path), backups=\(ToneStorage.backupDirectory.path)), "
+                + "legacy layout \(migratedLegacyLayout ? "migrated" : "none"), guide=\(ToneZeroOnboarding.guideLabel)"
+        )
+
         // Install before any Airlift call so the Rust side can explain what the
         // pairing host is doing — or why it never saw a connection.
         ToneZeroRustLog.install()
+        AirliftDiagnostics.install { message in
+            ToneZeroLog.shared.append(message)
+        }
 
         // One line that identifies the build and the silence cache in an
         // exported log. A background run's outcome depends on both, and a log
@@ -34,7 +49,11 @@ struct ToneZeroApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ToneZeroRootView()
+            HomeView()
+                .environmentObject(ToneScreenModel.shared)
+                // The app ships its night palette only; keep system chrome,
+                // sheets and alerts dark even when the phone is in light mode.
+                .preferredColorScheme(.dark)
         }
     }
 }

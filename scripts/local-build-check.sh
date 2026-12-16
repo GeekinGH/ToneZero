@@ -15,7 +15,7 @@
 #   bash scripts/local-build-check.sh            # compile check
 #   bash scripts/local-build-check.sh --ipa      # also package an unsigned IPA
 #   bash scripts/local-build-check.sh --ipa --beta "beta 4"
-#                                                # same, labelled a test build
+#                                                # test build: 3.0.0-beta.<build>
 #   EXPECTED_XCODE=27.0 bash scripts/...         # pin the toolchain (default)
 #
 # Exit code 0 means the archive built; 1 means it failed. The full log path is
@@ -27,6 +27,13 @@ MAKE_IPA="${MAKE_IPA:-0}"
 # `ToneZeroBetaLabel`, which the app shows next to its version — so a test build
 # installed on the phone says so, and no source edit or version bump is needed
 # per beta. Nothing in the project sets this key, so a release cannot carry it.
+#
+# A beta build ALSO gets a pre-release marketing version
+# `<MARKETING_VERSION>-beta.<CURRENT_PROJECT_VERSION>` (e.g. 3.0.0-beta.49).
+# The release keeps the plain MARKETING_VERSION (3.0.0), so a side-load source
+# orders the release above every beta of it and offers an install instead of
+# "Open". The project file is never edited for this; the override is passed
+# to xcodebuild for the archive only.
 BETA_LABEL=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -105,6 +112,14 @@ else
 fi
 
 # --- 3. Archive with the exact CI settings --------------------------------
+PROJECT_VERSION=$(grep -m 1 "MARKETING_VERSION" ToneZero.xcodeproj/project.pbxproj | sed 's/.*= //; s/;//')
+PROJECT_BUILD=$(grep -m 1 "CURRENT_PROJECT_VERSION" ToneZero.xcodeproj/project.pbxproj | sed 's/.*= //; s/;//')
+BETA_VERSION_OVERRIDE=()
+if [ -n "$BETA_LABEL" ]; then
+  BETA_MARKETING="${PROJECT_VERSION}-beta.${PROJECT_BUILD}"
+  BETA_VERSION_OVERRIDE=("MARKETING_VERSION=${BETA_MARKETING}")
+  echo "[..]   beta marketing version: $BETA_MARKETING"
+fi
 echo "[..]   building archive, log: $LOG"
 rm -rf "$ARCHIVE"
 xcodebuild archive \
@@ -116,6 +131,7 @@ xcodebuild archive \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGNING_ALLOWED=NO \
+  ${BETA_VERSION_OVERRIDE[@]+"${BETA_VERSION_OVERRIDE[@]}"} \
   ${SWIFT_SANDBOX_SETTINGS[@]+"${SWIFT_SANDBOX_SETTINGS[@]}"} > "$LOG" 2>&1
 RC=$?
 
@@ -143,9 +159,12 @@ if [ -f "$APP" ]; then
   BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP")
   echo "[OK]   version $VERSION (build $BUILD)"
 
-  PROJECT_VERSION=$(grep -m 1 "MARKETING_VERSION" ToneZero.xcodeproj/project.pbxproj | sed 's/.*= //; s/;//')
-  if [ "$VERSION" != "$PROJECT_VERSION" ]; then
-    echo "[WARN] built $VERSION but MARKETING_VERSION is $PROJECT_VERSION"
+  EXPECTED_VERSION="$PROJECT_VERSION"
+  if [ -n "$BETA_LABEL" ]; then
+    EXPECTED_VERSION="${PROJECT_VERSION}-beta.${PROJECT_BUILD}"
+  fi
+  if [ "$VERSION" != "$EXPECTED_VERSION" ]; then
+    echo "[WARN] built $VERSION but expected $EXPECTED_VERSION"
   fi
 
   TAG=$(git describe --tags --exact-match 2>/dev/null || true)

@@ -17,6 +17,7 @@ ToneZero silences the spoken disclosure played at the start and end of iPhone/iP
 ## Features
 
 - **Dynamic, same-spec silence**: reads the device's originals and prefers a silent file in the same format; when that is impossible, one that matches container, sample rate and channels. By default each tone is regenerated at exactly its own original length — aligned to the codec's packet grid, with the encoder's priming packet compensated — so nothing is stretched or shortened even though the three tones differ. **Settings › Silence customisation** adds two shorter experimental choices for an earlier recording start: the generator's floor (about 0.04 s) and the fixed bundled files (m4a 0.01 s, each caf 0.02 s), which bypass the generator to go below 0.04 s but do not follow a format change.
+- **Two write channels, chosen by a real test**: the **direct channel** (hotd0g) reads and writes the tones through `siriactionsd` with no pairing, tunnel or Wi-Fi; the **paired channel** (Airlift) uses a pairing file and the LocalDevVPN tunnel. The wizard tests the direct channel first by actually reading, writing and checking the tones, remembers the working route, and later runs take that route without re-probing. **No channel is chosen by an iOS version number** — the probe's result decides, and a failure names its cause.
 - **The originals always have a way back**: the silent file is generated to the original's spec, so call recording keeps working. A backup is optional: with one, restore is a tap; without one, a single system language change makes iOS rebuild the originals.
 - **Checked by waveform**: check decodes the files and measures the peak, so silence written by another tool — or before a reinstall — is recognised too.
 - **Optional backup and restore**: originals can be copied into the app's Documents folder and written back in one tap. Nothing is blocked when no copy exists.
@@ -27,11 +28,10 @@ ToneZero silences the spoken disclosure played at the start and end of iPhone/iP
 
 ## Requirements
 
-- **An iPhone or iPad** running **iOS/iPadOS 18.1 – 27.2 beta 2**. 27.2 beta 1 (`24B5084k`) and beta 2 (`24B5089g`) are allowed by build number; from beta 3 (`24B5099f`) onward — including the release `24B119` and 27.2.1 `24B156` — Apple closed the AirTraffic file channel this app depends on: writes outside Media are silently skipped and symlinks can no longer be staged, so ToneZero refuses every device operation there. Older versions in range that were not tested still show only a soft warning and can be allowed for one session.
-- **Wi-Fi for every operation** — cellular does not work; all reads and writes go through LocalDevVPN's loopback tunnel.
-- **A loopback tunnel**: provided by LocalDevVPN and kept connected. ToneZero does not open it for you.
-- **A pairing**: on iOS 27+ pair on the device (Settings › Developer Mode); otherwise generate a pairing file with [iloader](https://github.com/nab138/iloader) or [idevice_pair](https://github.com/jkcoxson/idevice_pair) and import it.
-- **A sideloading tool**: SideStore, AltStore, Feather or LiveContainer, signing the unsigned IPA with your own certificate.
+- **An iPhone or iPad** on **iOS/iPadOS 18.1 or later**. The **paired channel** (Airlift/AirTraffic) works only on **18.1 – 27.2 beta 2**: 27.2 beta 1 (`24B5084k`) and beta 2 (`24B5089g`) are allowed by build number, while from 27.2 beta 3 (`24B5099f`) onward — including release `24B119`, 27.2.1 `24B156` and later — Apple closed AirTraffic and the paired channel is unavailable. The **direct channel** (hotd0g) is **never gated by an iOS version** — on 27.2 beta 3 and later it is still decided by the on-device probe. iOS 18.0 and earlier have no call-recording disclosure tones.
+- **Wi-Fi, LocalDevVPN and a pairing** are needed by the **paired channel** only: cellular does not work because every read and write goes through LocalDevVPN's loopback tunnel. On iOS 27+ pair on the device (Settings › Developer Mode); otherwise generate a pairing file with [iloader](https://github.com/nab138/iloader) or [idevice_pair](https://github.com/jkcoxson/idevice_pair) and import it.
+- **A carrier for the direct channel**: hotd0g borrows a FileProvider bookmark to get its access blob. ToneZero looks for one in its own Documents folder (exposed in Files by the original-tone backup), then iCloud Drive, then other FileProvider storage it can see. If the direct channel reports **no carrier**, turn on iCloud Drive or make sure **On My iPhone › ToneZero › ToneZeroBackups** exists in Files, then re-detect.
+- **A sideloading tool and a certificate that keeps the Bundle ID**: SideStore, AltStore, Feather or any tool that signs the unsigned IPA. The app's Bundle ID is `com.tonezero.app`. Free Apple ID, paid developer and Ad-Hoc profiles all work, **provided the signed app's application identifier matches `com.tonezero.app`**. Tools that rewrite it (for example Signulous writing `app.xxx.yyy` by default) must be set to **match the provisioning identifier** before re-signing; otherwise the direct channel fails with `signatureMismatch`. ToneZero does not use iCloud, an App Group, or a Siri entitlement.
 
 ## Install
 
@@ -49,7 +49,7 @@ ToneZero then appears in your signing tool and shows new releases there. The sou
 
 Download the latest `ToneZero-v*-unsigned.ipa` from [Releases](https://github.com/GeekinGH/ToneZero/releases) and sideload it with your own certificate.
 
-The IPA is **unsigned and not on the App Store**; your signing tool re-signs it. The first launch starts a five-step wizard.
+The IPA is **unsigned and not on the App Store**; your signing tool re-signs it. The first launch starts a setup wizard (five steps on the direct channel, seven when the paired channel is needed or chosen) that tests the direct channel before anything about Wi-Fi or the tunnel is shown. The Wi-Fi and loopback-tunnel check appears only when the test needs the paired channel or you choose it; if the direct test works and the paired channel's window is still open, the detection step also lets you choose either channel for setup; the silence step includes a choice to lock the tone files afterwards. Pairing is guided only if it is needed or chosen.
 
 > For the extra limits inside a container, see [Inside LiveContainer](#inside-livecontainer).
 
@@ -72,14 +72,15 @@ Three things to know before you start:
 
 The flow:
 
-1. **Connect to Wi-Fi** and open LocalDevVPN, then tap Connect.
-2. **Open ToneZero** and follow the wizard: environment → pairing → silence. Every step can be skipped and resumed from the home screen.
-3. **Pair** — the step people get stuck on; see below.
-4. **Silence**: tap the main button and let it finish. About 21 seconds the first time; do not leave the app.
-5. **Make a test call**: record ten seconds and listen for the spoken "This call will be recorded" at the start. If it is gone, the disclosure is silenced; the "du du du" timer and the "dang" stay by design. This is the only way to confirm what you hear.
-6. Back in the app, the status line should read **Silenced**. Tap **Check** if you want to be sure.
+1. **Open ToneZero** and follow the wizard: choose the silence length → direct-channel test → (only when the paired channel is needed or chosen) Wi-Fi and loopback-tunnel check → pairing → apply silence (with an option on the direct channel to lock the tone files after writing) → check. The direct channel skips the Wi-Fi, tunnel and pairing steps entirely. Every step can be skipped and resumed from the home screen.
+2. **Pair** only on the paired channel — the step people get stuck on; see below.
+3. **Apply silence**: tap **Apply silence** on the wizard's silence step; it backs up the originals first, then writes the silence at the chosen length (later the home main button is "Silence recording tone" / "Reapply silence"). About 21 seconds the first time; do not leave the app.
+4. **Make a test call**: record ten seconds and listen for the spoken "This call will be recorded" at the start. If it is gone, the disclosure is silenced; the "du du du" timer and the "dang" stay by design. This is the only way to confirm what you hear.
+5. Back in the app, the status line should read **Silenced**. Tap **Check** if you want to be sure.
 
 ### Pairing: those six dots want your unlock passcode
+
+Only needed when the wizard or Settings uses the **paired channel**.
 
 1. In ToneZero tap **Start pairing**; the button changes to "Waiting for pairing…".
 2. Open **Settings › Privacy & Security › Developer Mode › Pair with ToneZero**.
@@ -95,9 +96,9 @@ The backup is optional, but **locked-screen silence requires one**: that path ne
 Tap **Back Up Original Tones** once; the button then becomes **Restore original tone**.
 
 <details>
-<summary><b>Screenshot walkthrough of the five-step wizard (15 images, Chinese UI)</b></summary>
+<summary><b>Screenshot walkthrough of the wizard as of v2.0.8 (15 images, Chinese UI)</b></summary>
 
-Captured on an iPhone (iOS 27.0.1 / ToneZero v2.0.8). Pairing codes and the local IP are redacted. Interface details may shift between versions; the written steps are authoritative.
+Captured on an iPhone (iOS 27.0.1 / ToneZero v2.0.8), when the wizard still had five pages. Pairing codes and the local IP are redacted. The current 3.x wizard scans the direct channel first, adds an **apply silence** page, and skips both the Wi-Fi/tunnel and pairing pages on the direct channel (five pages total on the direct channel, seven when pairing is needed); interface details may shift between versions, and the written steps above are authoritative.
 
 **Step 1: Welcome.** What the app does, the legal notice, and the "backup is optional, a language change also restores" principle.
 
@@ -163,11 +164,12 @@ You can also tap Done without it — a failed verification does not block the wi
 
 ## Everyday use
 
-The home screen runs top to bottom: title, a three-step indicator (backup → silence → check), any card that needs you, the status card, two buttons, and the change log.
+The app always uses the night palette drawn from its icon — the icon's deep navy surfaces, hairline-bordered panels, rounded type, an electric-azure-to-cyan signal accent, indigo for the paired route and amber cautions — in both system appearances, with system chrome, sheets and alerts forced dark to match. The Settings chip sits in the top row beside the channel pill in the same capsule style, not as a white toolbar bubble. Motion is quiet but clearly visible, and respects Reduce Motion: the compact 27 pt TONEZERO wordmark in the page header has a breathing signal bloom behind the letters, a soft ripple of three cyan-edged light crests that washes across the entire word — final O included — in a seamless loop about every 5.2 s, and a beacon dot whose ring expands every 2.4 s. The ripple is driven frame by frame by `TimelineView` and masked by the wordmark text at the fixed width of the word (masking the moving gradient directly centred the mask over the moving band, so light only seemed to reach the middle letters). Buttons stay still: primary and filled capsule buttons have a static bright hairline and a steady glow, with only the press scale for feedback (the rotating firefly edge was removed in build 60 because it read as a spinning light). The azure/cyan top glow of the backdrop brightens and dims between 70 % and 100 %. Two one-shot scenes mark real success moments on Home: writing silence sends two ripples out of the status dial while a small shoal of cyan-white fireflies drifts upward; locking gathers amber fireflies into the lock glyph under a closing ring, and unlocking releases cyan ones outward under an opening ring. With Reduce Motion on, all of this stays still and both scenes are skipped, with the toast alone confirming the action; Settings › System compatibility shows a "Motion effects" row ("Full motion" / "Reduced by system") so a still interface is never mistaken for old hardware, and the runtime log records the system flag on launch. The lock row pairs the status text with an action chip — "Lock now" or "Unlock" — so it never reads as "not locked — Lock?" next to each other. The home screen runs top to bottom: the wordmark, current channel, the status console with its tick-ring dial, any card that needs you, the two buttons, the change log, and a "Good to know" card; the Change log card is the same 56 pt height as the primary and secondary buttons (all three are 56 pt), so the action stack and the log card share one rhythm. That card keeps the legal notice, the replacement note (tones are replaced with silence sized to each original, or a shorter length chosen in Settings) and the limits: the three "du… du… du…" countdown beeps and the short "dang" at the start of a recording, and the periodic tone during a long call, are played by iOS from the read-only system volume and cannot be removed — keep a single recording to roughly 4 minutes or less to avoid the periodic tone. Long notes are split into paragraphs where they make separate points. While an action runs, a progress overlay covers the buttons and stays for at least half a second, so a fast direct-channel write never flickers; a successful action then shows a brief confirmation toast at the top of Home that fades on its own (no button). Only failures stay until dismissed, and they are never repeated at the top of Settings.
 
 | Where | What it tells you |
 |---|---|
-| **Status line** | The last recorded result, with a small **Check** on the right. |
+| **Status console** | A small status eyebrow (e.g. Confirmed, Recheck due), the large result line, the detail and a small **Check** chip. A tick-ring dial repeats the state as a glyph. |
+| **Lock status** | Under the divider in the console, with a lock tile: **Tone files locked / Tone files not locked**; on the paired channel it says **Locking not available on the paired channel**. On the direct channel a **Lock / Unlock** chip changes the lock right there on Home (locking asks for confirmation first; unlocking runs immediately), and a warning icon always reminds you to **unlock before uninstalling ToneZero** — a locked tone stays silent and iOS cannot rebuild it. |
 | **Main button** | "Silence recording tone", then "Reapply silence" once it has been applied. |
 | **Second button** | "Back Up Original Tones" with no backup, "Restore original tone" once there is one. |
 | **Locked-screen line** | The bottom line of the status card: whether a locked-screen run can work right now. |
@@ -201,9 +203,11 @@ The status line is a **record**, not a live reading. ToneZero is not a backgroun
 
 Settings is ordered by kind of data: the connection that makes writes possible, the originals ToneZero copied, the guided setup, the one experimental control, then diagnostics and the licence.
 
+- **Channel** — the **Current channel** row itself is a dropdown selector between **Direct channel** and **Paired channel** (mutually exclusive). Choosing one asks for confirmation, then reads the tones through it to test; a failure keeps the current channel and explains the actual cause inside the channel section (missing pairing setup, unreachable loopback tunnel, locked files, or an unexpected reply), with shortcuts to **Pairing setup** and **Loopback settings** for paired-channel failures. **Detect channel automatically** re-runs the wizard's read-only probe. **Pairing setup, Loopback settings and Share pairing file** appear only while the paired channel is current (or before any channel is chosen); on the direct channel they are hidden and become available after choosing the paired channel. Coming back from **Pairing setup** with a pairing file now finishes the pending switch to the paired channel automatically. The paired channel only works through 27.2 beta 2, so outside that window its option is disabled. The remembered channel lives inside the app, so reinstalling asks you to detect again.
+- **System compatibility** — shows this device, the direct channel's last on-device verdict (works / not available / not tested) with the upstream tested range (hotd0g is tested on iOS 15.0–27.3 RC; ToneZero does not gate it by version, and later releases may still work), and the paired channel's status without repeating the row title (the in-range value reads "In range — supported" without a trailing full stop).
 - **Airlift** — pair again, import a different pairing record, share the current one, or set the loopback address. The pairing file is shared from that screen: it is the one record whose loss means pairing again.
-- **Original Tone Backup** — the three originals with size, duration, peak (a healthy one has sound, e.g. −3.5 dB) and backup time; tap a row to preview. "Read system tones" reads what is installed now (needs Wi-Fi, LocalDevVPN and a pairing file); "Export backup as ZIP" packs the originals plus the pairing file. "Browse backup folder" opens the same folder inside the app.
-- **Silence customisation · experimental** — three choices, no slider. **Original length** is the default and the untouched behaviour: each tone is regenerated at exactly its own original length, so nothing is shortened and nothing is stretched, even though the three originals differ. **Generated minimum** writes about 0.04 s (two encoder packets) and **Bundled minimum** writes the fixed 0.01 / 0.02 s files. A slider existed in beta builds only, to find out how short a given phone would accept; as a shipping control it was ambiguous, because one number covered three tones of different lengths and said nothing about what it did to each of them. Only original length has been confirmed on other devices; the page marks the other two experimental.
+- **Original Tone Backup** — the three originals with size, duration, peak (a healthy one has sound, e.g. −3.5 dB) and backup time; tap a row to preview. "Read system tones" reads what is installed now (needs the channel to be able to reach them); "Export backup as ZIP" packs the originals plus the pairing file. "Browse backup folder" opens the same folder inside the app.
+- **Silence customisation · experimental** — three choices, no slider. **Original length** is the default and the untouched behaviour: each tone is regenerated at exactly its own original length, so nothing is shortened and nothing is stretched, even though the three originals differ. **Generated minimum** writes about 0.04 s (two encoder packets) and **Bundled minimum** writes the fixed 0.01 / 0.02 s files. A slider existed in beta builds only, to find out how short a given phone would accept; as a shipping control it was ambiguous, because one number covered three tones of different lengths and said nothing about what it did to each of them. Only original length has been confirmed on other devices; the page marks the other two experimental. The selected length is shared app state: choosing a different length in the wizard updates Settings at once, and closing the wizard or Settings sheets re-reads pairing, backup, cache and lock state.
 - **Quick mode** — the bytes a locked-screen Shortcut writes, their state, the folder, and a clear that asks first. Choosing a different length or mode rebuilds them on the device straight away — no read, no tunnel — so quick mode and every Shortcut keep working. If a rebuild fails, the next unlocked run redoes it from the originals.
 
 Generated files are compacted before they are written. AVFoundation reserves a `free` block for a file that might grow, which made a 0.02 s silence look like 33 KB when only 49 bytes were audio; dropping the padding (a CAF chunk, or an m4a box with its chunk offsets corrected) brings a tone down to a few hundred bytes. The compacted bytes are decoded again before they are kept, and the padded ones are used if anything does not verify.
@@ -211,6 +215,8 @@ Generated files are compacted before they are written. AVFoundation reserves a `
 ![Backup and pairing](docs/screenshots/15-backup-files.webp)
 
 > The folder's real path is printed on the page itself — `/var/mobile/Containers/Data/Application/<UUID>/Documents/ToneZeroBackups` — with a "Copy path" button. The same path is correct for a system install and for a LiveContainer guest, so there is no need to guess which layer the Files app shows. Uninstalling or reinstalling deletes the backup with the app, so export a ZIP to keep a copy elsewhere.
+
+The backup is deliberately visible in Files (**On My iPhone › ToneZero › ToneZeroBackups**): it is only copies of the system tones, and that exposure also gives the direct channel a carrier when iCloud Drive is off. The pairing record and the status journal live in the app's private `Application Support/ToneZero` folder, protected and excluded from device backups. 2.x installs and 3.0 betas before build 50 kept pairing and status in Documents; the first launch after this update moves those files into the private folder once and leaves the backup where it is.
 
 ## Letting it silence by itself
 
@@ -333,7 +339,11 @@ Three limits, up front:
 | The home screen asks for Wi-Fi | Connect to Wi-Fi. Every operation needs it; the card clears itself. |
 | The home screen asks for the loopback tunnel | Open LocalDevVPN, tap Connect, come back. Wi-Fi alone is not enough. |
 | The tunnel does not respond | Disconnect and reconnect LocalDevVPN, or restart the phone. On an unusual subnet, change the device IP in **Settings › Loopback Settings**. |
-| The app says this iOS release cannot be used | From 27.2 beta 3 Apple closed the channel; ToneZero refuses every operation and leaves the files alone. To get the originals back, change the system language once. |
+| Home says **The paired channel is not available** | Since 27.2 beta 3 Apple has closed AirTraffic, which affects only the paired channel; the files are left alone. Tap **Re-detect channel** to use the direct channel (it has no version gate; the on-device probe decides). To restore the originals, change the system language once or let a passing direct-channel test restore them. |
+| The direct channel fails with **signature mismatch** | The signed app's application identifier does not match `com.tonezero.app` — common with tools that rewrite Bundle IDs. Set the signing tool to match the provisioning identifier (Signulous: **Match provisioning identifier**), re-sign and install. A wildcard or mismatched identifier is refused before any file is touched. |
+| The direct channel says **no carrier** | hotd0g has no FileProvider bookmark to borrow. Turn on iCloud Drive, or keep **On My iPhone › ToneZero › ToneZeroBackups** visible in Files (opening the app once creates it), then re-detect the channel. |
+| The direct channel says the **Library refused** or the **service is unavailable / stuck** | The signature matched but `siriactionsd` refused the read or did not respond. Reboot the phone, reopen the app and re-detect; if it still refuses and this iOS is within the paired-channel window (18.1 – 27.2 beta 2), try the paired channel. |
+| The direct channel says a **required original is missing** or **could not be read** | A required tone is absent or unreadable. Change the system language once so iOS rebuilds the tones, then detect again. |
 | Silence fails, saying a tone could not be read | Silence must match the original's exact spec, so it will not write blind. Change the system language once and retry. |
 | Silence reports success without verifying | A locked run and a cached manual run only write; they can only report "written". Tap **Check** with the screen unlocked to confirm. |
 | The locked run says the cache is unusable | Open Settings once — the copy is re-lengthened there — or unlock the app and silence once to rebuild it from the originals. The home line says whether it was never built or was invalidated by an update. |
@@ -357,6 +367,8 @@ Three limits, up front:
 
 **Does updating the app lose anything?** No: backup, pairing and cache stay. Updating iOS or changing the language does invalidate the cache, so one unlocked run is needed.
 
+**Does it work with a free Apple ID or a shared certificate?** Yes, as long as the signed app keeps Bundle ID `com.tonezero.app`. Free Apple ID, paid developer and Ad-Hoc profiles all work for the direct channel; the service checks the app's signature identifier, not the type of certificate. A tool that writes a different identifier (`app.xxx.yyy`) must be switched to match the provisioning identifier, and it will install as a new app — export your backup and pairing file first. ToneZero itself requests no Siri entitlement, App Group or iCloud container.
+
 **Is anything private in the log?** It records device operations and timings, and pairing codes are redacted on export. It is memory-only by default and disappears when the app exits.
 
 **New phone?** Pair again there; the tones are generated for that device. Export a ZIP from the old one first if you want a copy.
@@ -365,7 +377,7 @@ Three limits, up front:
 
 - **Only the spoken start/end disclosure is silenced.** The timer-like "du du du" and the short "dang" at the start, and the periodic tone during a long recording, sit on a read-only system volume; keep each recording under four minutes to avoid the recurring tone. [Why](TECHNICAL_DESIGN.md#system-volume-and-user-domain).
 - **A restart or a system language change brings the originals back.** After a restart, silence once — in the app, or from a Shortcut on a locked screen. A restart does not invalidate the cache, so that run is a single write (about 4 s); **a language change or an iOS update does invalidate it**, and a locked run is then refused until one unlocked run rebuilds the cache. The first automation after a restart can also run a few minutes late, because iOS defers a missed trigger until the device is next active. ToneZero notices the restart and says so on the home screen.
-- **A later iOS may close the file channel.** From iOS 27.2 beta 3 it is closed and ToneZero hard-refuses every device operation; older versions in range that were not tested show only a soft warning and can be allowed for one session.
+- **A later iOS may close the paired channel's file access.** From iOS 27.2 beta 3 Apple closed AirTraffic; a remembered paired route refuses operations and asks to re-detect. The direct channel does not go through AirTraffic, is **not gated by version**, and is still decided only by the on-device probe.
 - **Legal notice.** Once the tones are silenced, the other party no longer hears the spoken recording disclosure. Use this only where the law allows it and the necessary consent exists. The same notice is fixed on the home screen.
 
 ## Want the reasoning?

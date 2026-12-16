@@ -35,7 +35,7 @@ public struct RestoreOriginal: Sendable {
 
         // Nothing to restore and nothing ever changed → no device read.
         if !usable, !hadSilencedWithoutBackup {
-            status.noteRestored()
+            await status.noteRestored()
             return .skipped("alreadyOriginal")
         }
 
@@ -55,7 +55,7 @@ public struct RestoreOriginal: Sendable {
             if !readable.isEmpty,
                readable.contains(where: { !services.isSilent($0.1!, pathExtension: $0.0.originalExtension) }) {
                 backup.setSilencedWithoutBackup(false)
-                status.noteRestored()
+                await status.noteRestored()
                 return .performed("originalsRegenerated")
             }
             return .failed("languageRestoreRequired")
@@ -63,7 +63,7 @@ public struct RestoreOriginal: Sendable {
 
         if tonesEqual(current, originals) {
             backup.setSilencedWithoutBackup(false)
-            status.noteRestored()
+            await status.noteRestored()
             return .skipped("alreadyOriginal")
         }
 
@@ -90,12 +90,18 @@ public struct RestoreOriginal: Sendable {
                     }
                 }
             )
-            _ = report
+            // A restore that the read-back cannot confirm must not be
+            // reported as success nor flip the remembered state to original.
+            guard report.verified else {
+                diagnostics.record(.init(operation: "restore", detail: "writeUnverified"))
+                return .failed("writeUnverified")
+            }
             backup.setSilencedWithoutBackup(false)
-            status.noteRestored()
+            await status.noteRestored()
             return .performed("restored", affected: payload.map(\.name))
         } catch {
-            diagnostics.record(.init(operation: "restore", detail: "writeFailed"))
+            diagnostics.record(.init(operation: "restore", detail: writeFailureCode(error)))
+            if error is LockTransactionError { return .failed("lockRestoreFailed") }
             return .failed("writeFailed")
         }
     }

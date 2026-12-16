@@ -22,18 +22,43 @@ final class PairingController: ObservableObject {
     @Published var pairingStatus: String = "idle"
     @Published var pairingPIN: String? = nil
 
-    /// Path to the pairing file that was actively found or created.
-    static var customPairingFilePath: String? = nil
-
-    /// Persisted altIRK keeps the host identity stable across pairings so a
-    /// device that has already paired recognises this host.
+    /// Keeps the host identity stable across pairings so a device that has
+    /// already paired recognises this host. A long-lived credential, so it
+    /// lives in the Keychain instead of plain UserDefaults. The old key is
+    /// migrated once and removed.
     nonisolated private static let altIRKKey = "aircardPairingHostAltIRK"
+    nonisolated private static let altIRKAccount = "airliftPairingHostAltIRK"
+
     nonisolated private static var storedAltIRK: String {
-        get { UserDefaults.standard.string(forKey: altIRKKey) ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: altIRKKey) }
+        get {
+            if let stored = KeychainStore.string(for: altIRKAccount) {
+                if UserDefaults.standard.object(forKey: altIRKKey) != nil {
+                    UserDefaults.standard.removeObject(forKey: altIRKKey)
+                }
+                return stored
+            }
+            let legacy = UserDefaults.standard.string(forKey: altIRKKey) ?? ""
+            guard !legacy.isEmpty else { return "" }
+            if KeychainStore.set(legacy, for: altIRKAccount) {
+                UserDefaults.standard.removeObject(forKey: altIRKKey)
+            }
+            return legacy
+        }
+        set {
+            if newValue.isEmpty {
+                KeychainStore.delete(account: altIRKAccount)
+                UserDefaults.standard.removeObject(forKey: altIRKKey)
+            } else if !KeychainStore.set(newValue, for: altIRKAccount) {
+                ToneZeroLog.shared.append("pairing: keychain write failed for host identity")
+            }
+        }
     }
 
     private var pairContinuation: CheckedContinuation<String, Error>?
+
+    /// Incremented per pairing start/cancel. A delayed cleanup from an older
+    /// run compares this so it cannot stop a newer run's keep-alive audio.
+    private var session = 0
 
     // MARK: - Public API
 
@@ -45,78 +70,77 @@ final class PairingController: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .busy: return "Pairing is already in progress."
-            case .localNetworkDenied: return "Local Network permission is off. Enable it in Settings › ToneZero › Local Network."
-            case .zeroBytes: return "Pairing produced an empty file. Approve the pairing request, then try again."
+            case .busy: return String(localized: "Pairing is already in progress.")
+            case .localNetworkDenied: return String(localized: "Local Network permission is off. Enable it in Settings › ToneZero › Local Network.")
+            case .zeroBytes: return String(localized: "Pairing produced an empty file. Approve the pairing request, then try again.")
             case let .failed(msg): return msg
             }
         }
     }
 
-    /// Ensures the given pairing file is mirrored to canonical aircard_pairing.plist and airlift_pairing.plist.
-    @discardableResult
-    static func syncCanonicalPairingFile(from sourcePath: String) -> String {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let aircardURL = dir.appendingPathComponent("aircard_pairing.plist")
-        let airliftURL = dir.appendingPathComponent("airlift_pairing.plist")
+    /// Why an explicitly chosen pairing file was rejected. The importer only
+    /// accepts a property-list dictionary carrying at least one data value —
+    /// the shape of a pairing record — instead of trusting any file.
+    nonisolated enum PairingImportError: LocalizedError {
+        case unreadable
+        case invalidFormat
 
-        if let data = try? Data(contentsOf: URL(fileURLWithPath: sourcePath)), !data.isEmpty {
-            if sourcePath != aircardURL.path {
-                try? data.write(to: aircardURL, options: .atomic)
+        var errorDescription: String? {
+            switch self {
+            case .unreadable:
+                return String(localized: "The pairing file could not be read.")
+            case .invalidFormat:
+                return String(localized: "That file is not a pairing record. Choose a pairing plist exported from a pairing tool.")
             }
-            if sourcePath != airliftURL.path {
-                try? data.write(to: airliftURL, options: .atomic)
-            }
-            customPairingFilePath = aircardURL.path
-            return aircardURL.path
         }
-        return sourcePath
     }
 
-    /// Path where the pairing file is written or read from.
-    /// Checks for canonical aircard_pairing.plist, custom path, or any plist in Documents,
-    /// automatically adopting and standardizing it.
-    static func pairingFilePath() -> String {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let aircardPath = dir.appendingPathComponent("aircard_pairing.plist").path
-        if FileManager.default.fileExists(atPath: aircardPath) {
-            let size = (try? FileManager.default.attributesOfItem(atPath: aircardPath)[.size] as? Int) ?? 0
-            if size > 0 { return aircardPath }
+    /// Mirrors a generated record to the canonical private path. Only called
+    /// with a file this app's pairing host just produced or an explicitly
+    /// imported, validated file — there is no directory scanning any more.
+    @discardableResult
+    static func syncCanonicalPairingFile(from sourcePath: String) -> String {
+        let canonical = ToneStorage.pairingFileURL
+        if sourcePath != canonical.path,
+           let data = try? Data(contentsOf: URL(fileURLWithPath: sourcePath)), !data.isEmpty {
+            try? FileManager.default.createDirectory(
+                at: ToneStorage.directory, withIntermediateDirectories: true
+            )
+            try? data.write(to: canonical, options: .atomic)
+            ToneStorage.prepare()
         }
+        return canonical.path
+    }
 
-        let airliftPath = dir.appendingPathComponent("airlift_pairing.plist").path
-        if FileManager.default.fileExists(atPath: airliftPath) {
-            let size = (try? FileManager.default.attributesOfItem(atPath: airliftPath)[.size] as? Int) ?? 0
-            if size > 0 {
-                _ = syncCanonicalPairingFile(from: airliftPath)
-                return aircardPath
-            }
+    /// Explicit user import: validates the chosen file and writes it to the
+    /// canonical private path. Never scans Documents for candidates.
+    @discardableResult
+    nonisolated static func importPairingFile(from source: URL) throws -> String {
+        guard let data = try? Data(contentsOf: source),
+              !data.isEmpty, data.count <= 1_048_576 else {
+            throw PairingImportError.unreadable
         }
-
-        if let custom = customPairingFilePath, FileManager.default.fileExists(atPath: custom) {
-            let size = (try? FileManager.default.attributesOfItem(atPath: custom)[.size] as? Int) ?? 0
-            if size > 0 {
-                _ = syncCanonicalPairingFile(from: custom)
-                return aircardPath
-            }
+        let plist = try? PropertyListSerialization.propertyList(
+            from: data, options: [], format: nil
+        )
+        guard let dictionary = plist as? [String: Any], !dictionary.isEmpty,
+              dictionary.values.contains(where: { $0 is Data }) else {
+            throw PairingImportError.invalidFormat
         }
+        let destination = ToneStorage.pairingFileURL
+        try FileManager.default.createDirectory(
+            at: ToneStorage.directory, withIntermediateDirectories: true
+        )
+        try data.write(to: destination, options: .atomic)
+        ToneStorage.prepare()
+        return destination.path
+    }
 
-        // Scan Documents directory for any .plist file
-        if let files = try? FileManager.default.contentsOfDirectory(atPath: dir.path) {
-            let plists = files.filter {
-                $0.hasSuffix(".plist") || $0.hasSuffix(".mobiledevicepairing") || $0.hasSuffix(".mobilepair")
-            }
-            for candidate in plists {
-                let candidatePath = dir.appendingPathComponent(candidate).path
-                let size = (try? FileManager.default.attributesOfItem(atPath: candidatePath)[.size] as? Int) ?? 0
-                if size > 0 {
-                    _ = syncCanonicalPairingFile(from: candidatePath)
-                    return aircardPath
-                }
-            }
-        }
-
-        return aircardPath
+    /// Path where the pairing file is written or read from. 3.0 keeps one
+    /// canonical record under Application Support/ToneZero; 2.x files are
+    /// moved there once by `ToneStorage.migrateLegacyLayoutIfNeeded()`.
+    nonisolated static func pairingFilePath() -> String {
+        ToneStorage.pairingFileURL.path
     }
 
     /// Start the host and resolve with the pairing-file path, or throw.
@@ -133,6 +157,8 @@ final class PairingController: ObservableObject {
     }
 
     func softCancel() {
+        // Invalidate any delayed keep-alive cleanup from an earlier run.
+        session &+= 1
         stopAdvertising()
         KeepAlive.shared.stopAll()
         ToneZeroPinNotifier.clear()
@@ -149,6 +175,10 @@ final class PairingController: ObservableObject {
     }
 
     func start() {
+        // A new pairing owns the keep-alive from here on. Older sessions'
+        // callbacks and delayed stops check this number and become no-ops.
+        session &+= 1
+        let current = session
         stopAdvertising()
         KeepAlive.shared.stopAll()
         ToneZeroPinNotifier.clear()
@@ -160,7 +190,7 @@ final class PairingController: ObservableObject {
         Task {
             ToneZeroLog.shared.append("pairing: start requested; probing local network")
             _ = await localNetwork.request()
-            guard running else { return }
+            guard running, session == current else { return }
 
             KeepAlive.shared.begin()
             ToneZeroLog.shared.append("pairing: keepAlive audio started (background audio mode)")
@@ -238,12 +268,16 @@ final class PairingController: ObservableObject {
     }
 
     private func finish(_ outcome: Outcome) {
+        let finishedSession = session
         ToneZeroLog.shared.append("pairing: finished, restoring idle state")
         stopAdvertising()
         ToneZeroPinNotifier.clear()
-        // Keep background alive for 5s so iOS doesn't kill the app before user returns from Settings
+        // Keep background alive for 5s so iOS doesn't kill the app before user returns from Settings.
+        // Only the run that owns the current session may drop its own holder;
+        // a pairing started again within those 5s keeps its keep-alive.
         DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
-            KeepAlive.shared.stopAll()
+            guard let self, self.session == finishedSession, !self.running else { return }
+            KeepAlive.shared.end()
         }
         running = false
         pairingPIN = nil
@@ -319,6 +353,7 @@ private let pairReadyCallback: ALPairReadyCb = { ctx, serviceID, port, keys, val
         }
     }
     DispatchQueue.main.async {
+        guard controller.running else { return }
         ToneZeroLog.shared.append(
             "pairing: listener ready serviceID=\(id) port=\(port) txtKeys=\(txt.keys.sorted())"
         )
@@ -334,6 +369,7 @@ private let pairPinCallback: ALPairPinCb = { pin, ctx in
     // user is in Settings, which is precisely when this fires.
     ToneZeroLog.shared.append("pairing: PIN callback fired on background thread (value withheld)")
     DispatchQueue.main.async {
+        guard controller.running else { return }
         controller.presentPin(pinString)
     }
 }

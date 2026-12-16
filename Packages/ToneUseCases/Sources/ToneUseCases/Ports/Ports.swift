@@ -23,20 +23,56 @@ public struct UseCaseResult: Sendable, Equatable {
         case failed
     }
 
+    /// Locale-independent metric about the device outcome, keyed by tone name.
+    /// The UI decides how to present these; the case only carries them.
+    public struct Metric: Sendable, Equatable {
+        /// Peak of the decoded waveform, e.g. "−3.5 dB"; nil if undecodable.
+        public let peakLabel: String?
+
+        public init(peakLabel: String? = nil) {
+            self.peakLabel = peakLabel
+        }
+    }
+
     public let state: State
     /// Machine-readable reason, e.g. "alreadySilent", "routeUnavailable".
     public let code: String
     /// Names of the tone files a case touched, for diagnostics only.
     public let affected: [String]
+    /// Optional locale-independent measurements, keyed by tone file name.
+    public let metrics: [String: Metric]
+    /// The loudest measured peak across all checked tones.
+    public let loudestPeak: String?
+    /// Number of tone files actually decoded and measured.
+    public let checkedCount: Int
 
-    public init(state: State, code: String, affected: [String] = []) {
+    public init(
+        state: State,
+        code: String,
+        affected: [String] = [],
+        metrics: [String: Metric] = [:],
+        loudestPeak: String? = nil,
+        checkedCount: Int = 0
+    ) {
         self.state = state
         self.code = code
         self.affected = affected
+        self.metrics = metrics
+        self.loudestPeak = loudestPeak
+        self.checkedCount = checkedCount
     }
 
-    public static func performed(_ code: String, affected: [String] = []) -> UseCaseResult {
-        .init(state: .performed, code: code, affected: affected)
+    public static func performed(
+        _ code: String,
+        affected: [String] = [],
+        metrics: [String: Metric] = [:],
+        loudestPeak: String? = nil,
+        checkedCount: Int = 0
+    ) -> UseCaseResult {
+        .init(
+            state: .performed, code: code, affected: affected, metrics: metrics,
+            loudestPeak: loudestPeak, checkedCount: checkedCount
+        )
     }
 
     public static func skipped(_ code: String, affected: [String] = []) -> UseCaseResult {
@@ -154,13 +190,27 @@ public protocol SilenceCacheStoring: Sendable {
     func snapshot() -> [String: Data]
     func save(tones: [(name: String, data: Data, sourceHash: String?)]) throws
     func clear()
+
+    /// The silence mode last written to the device by a successful apply, kept
+    /// independent of the bytes in this cache. `FollowSilenceSettings` rebuilds
+    /// the cache when the user switches mode, but that does NOT change the
+    /// device: this value still records what is actually installed there. It is
+    /// the sole basis for deciding whether a "new length" rewrite is needed —
+    /// byte comparison against the device cannot infer the mode reliably.
+    func recordedAppliedMode() -> SilenceMode?
+    func setAppliedMode(_ mode: SilenceMode)
 }
 
 /// Application-side status bookkeeping (survives a restart).
+///
+/// These are `async` on purpose: the production binding hops to the main
+/// actor (the status journal is `@MainActor`). Use cases run on a generic
+/// executor, so a synchronous `assumeIsolated` here would trap at runtime
+/// whenever a use case records a result off the main thread.
 public protocol StatusReporting: Sendable {
-    func noteApplied(readBack: Bool)
-    func noteRestored()
-    func noteVerified(silenced: Bool)
+    func noteApplied(readBack: Bool) async
+    func noteRestored() async
+    func noteVerified(silenced: Bool) async
 }
 
 // MARK: - Domain algorithms as a port
@@ -171,6 +221,12 @@ public protocol StatusReporting: Sendable {
 /// of the application layer's public surface.
 public protocol SilenceServicing: Sendable {
     func isSilent(_ data: Data, pathExtension: String) -> Bool
+    /// Locale-independent peak of a decoded tone, for diagnostics and the
+    /// verification readout. `nil` when the bytes cannot be decoded.
+    func peakLabel(_ data: Data, pathExtension: String) -> String?
+    /// Numeric peak in dBFS, used to order audible tones from loudest to
+    /// quietest. `nil` when the bytes cannot be decoded.
+    func peakDBFS(_ data: Data, pathExtension: String) -> Double?
     /// Generates a silent tone matching `original`. `nil` means no usable
     /// original was available for that slot.
     func generate(
@@ -178,6 +234,10 @@ public protocol SilenceServicing: Sendable {
         pathExtension: String,
         targetDuration: Double?
     ) throws -> Data?
+    /// The fixed bundled silence bytes for a tone, used by the "bundled" mode
+    /// which writes the shipped assets directly instead of generating. `nil`
+    /// when the asset is unavailable.
+    func bundledData(for file: ToneFile) -> Data?
 }
 
 // MARK: - Diagnostics

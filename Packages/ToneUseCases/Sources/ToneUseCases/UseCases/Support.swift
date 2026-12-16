@@ -9,6 +9,32 @@
 import Foundation
 import ToneCore
 
+/// Turns a write error into a short, stable diagnostic code. The UI still
+/// shows the generic "could not be written" message, but the log now records
+/// which layer failed — essential for classifying a paired-channel write
+/// failure from the device log alone.
+func writeFailureCode(_ error: Error) -> String {
+    if let tone = error as? ToneError {
+        switch tone {
+        case .transport(let reason): return "writeFailed:transport:\(reason.rawValue)"
+        case .domain(let reason): return "writeFailed:domain:\(reason.rawValue)"
+        case .environment(let reason): return "writeFailed:environment:\(reason.rawValue)"
+        }
+    }
+    if let lock = error as? LockTransactionError {
+        switch lock {
+        case .relockFailed(let paths): return "relockFailed:\(paths.count)"
+        }
+    }
+    if let capability = error as? CapabilityError {
+        switch capability {
+        case .lockingUnsupported: return "writeFailed:capability:lockingUnsupported"
+        }
+    }
+    let described = String(describing: error)
+    return "writeFailed:other:\(described.prefix(60))"
+}
+
 /// Aligns a `name → data` read result to the file list. Missing or empty
 /// entries become `nil`, so a partial read can never look like a full one.
 func alignedRead(_ result: [String: Data], for files: [ToneFile]) -> [Data?] {

@@ -261,105 +261,6 @@ public struct SilenceCache: Sendable {
         }
     }
 
-    // MARK: - Re-lengthing
-
-    public enum RebuildOutcome: Equatable, Sendable {
-        case notNeeded
-        case rebuilt(files: Int)
-        case failed(String)
-    }
-
-    /// Brings the cached bytes to the selected mode. Purely local: the
-    /// generator uses its input only as a format template, never as samples.
-    public func rebuildIfNeeded(
-        bundledTones: [String: Data],
-        fallbackOriginals: () -> [String: Double]
-    ) -> RebuildOutcome {
-        let manifestURL = directory.appendingPathComponent(Self.manifestName)
-        guard let raw = try? Data(contentsOf: manifestURL) else { return .notNeeded }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        guard let manifest = try? decoder.decode(SilenceCacheManifest.self, from: raw) else {
-            return .failed("unreadable manifest")
-        }
-        guard manifest.format == Self.formatVersion,
-              manifest.generatorVersion == Self.generatorVersion else {
-            return .failed("generator changed")
-        }
-        guard manifest.osBuild == environment.build else { return .failed("system updated") }
-        guard manifest.language == environment.language else { return .failed("language changed") }
-        guard !manifest.entries.isEmpty else { return .notNeeded }
-
-        let mode = configuration.mode
-        let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:))
-        if recorded == mode { return .notNeeded }
-
-        var originals: [String: Double]?
-        var rebuilt: [(name: String, silence: Data, sourceHash: String?, originalSeconds: Double?)] = []
-        for entry in manifest.entries {
-            let ext = (entry.name as NSString).pathExtension
-            let target: Double?
-            switch mode {
-            case .bundled:
-                target = nil
-            case .generated:
-                target = SilenceDuration.minimum
-            case .original:
-                var known = entry.originalSeconds
-                if known == nil {
-                    if originals == nil { originals = fallbackOriginals() }
-                    known = originals?[entry.name]
-                }
-                guard let known else {
-                    return .failed("original length unknown for \(entry.name)")
-                }
-                target = known
-            }
-
-            let bytes: Data
-            if mode == .bundled {
-                guard let bundled = bundledTones[entry.name], !bundled.isEmpty else {
-                    return .failed("bundled bytes missing for \(entry.name)")
-                }
-                bytes = bundled
-            } else {
-                guard let template = try? Data(
-                    contentsOf: directory.appendingPathComponent(entry.name)
-                ) else {
-                    return .failed("missing \(entry.name)")
-                }
-                do {
-                    bytes = try SilenceGenerator.generateSilence(
-                        matching: template, pathExtension: ext, targetDuration: target)
-                } catch {
-                    return .failed("\(entry.name): \(error.localizedDescription)")
-                }
-                if let target,
-                   let produced = duration(ofBytes: bytes, pathExtension: ext),
-                   abs(produced - target) > 0.15 {
-                    return .failed(
-                        "\(entry.name): \(String(format: "%.3f", produced)) s for "
-                        + "\(String(format: "%.2f", target)) s"
-                    )
-                }
-            }
-            rebuilt.append((entry.name, bytes, entry.sourceHash, entry.originalSeconds))
-        }
-
-        do {
-            try write(tones: rebuilt, mode: mode, createdAt: manifest.createdAt)
-        } catch {
-            return .failed(error.localizedDescription)
-        }
-        return .rebuilt(files: rebuilt.count)
-    }
-
-    private func duration(ofBytes data: Data, pathExtension ext: String) -> Double? {
-        guard case .success(let spec) = SilenceGenerator.probe(data, pathExtension: ext),
-              spec.duration > 0 else { return nil }
-        return spec.duration
-    }
-
     // MARK: - Reading
 
     /// Loads and validates the cache. Pure hash and manifest checks; no device
@@ -431,8 +332,6 @@ public struct SilenceCache: Sendable {
     public func clear() {
         try? FileManager.default.removeItem(at: directory)
     }
-
-    public var directoryPath: String { directory.path }
 
     // MARK: - Status
 

@@ -23,7 +23,7 @@
 "This device or system version does not support the required access." = "当前设备或系统版本不支持所需的访问权限。";
 "Silence recording tone" = "静音录音提示音";
 "Original tones are backed up before the first change." = "首次修改前会自动备份原始提示音。";
-"Start and stop sounds are replaced with equal-length silence." = "开始和结束提示音会替换为等长静音。";
+"Start and stop disclosure tones are replaced with silence." = "开始与结束的告知提示音会替换为静音。";
 "Changing the system language will force the original tones back." = "更改系统语言即可强制恢复原始提示音。";
 "This app relies on non-public system behavior. Use it carefully." = "此软件依赖非公开系统行为，请谨慎使用。";
 "Operation Failed" = "操作失败";
@@ -97,8 +97,8 @@
 "Check tone status" = "校验提示音状态";
 "Checking the recording tone status" = "正在校验录音提示音状态，请不要退出软件";
 "Tone Status" = "提示音状态";
-"The recording tones are silent on this device: %1$d files checked, the loudest sample is %2$@." = "这台设备上的录音提示音确实没有声音：已检查 %1$d 个文件，最响的一处为 %2$@。";
-"The tones still have sound: %1$d of %2$d files are audible — %3$@, so the silence has not taken effect." = "提示音仍有声音：%2$d 个文件里有 %1$d 个有声——%3$@，静音没有生效。";
+"The recording tones are silent on this device: peak %2$@ across %1$d checked." = "这台设备上的录音提示音确实没有声音：已检查 %1$d 个文件，最响的一处为 %2$@。";
+"The tones still have sound: %3$@ — %1$d audible of %2$d files checked, so the silence has not taken effect." = "提示音仍有声音：%2$d 个文件里有 %1$d 个有声——%3$@，静音没有生效。";
 "List separator" = "、";
 "Every tone file that could be read is silent, but %@ could not be checked, so this result is only partial. The last recorded state is unchanged." = "所有能读到的提示音都没有声音，但 %@ 无法校验，因此这个结论只覆盖了一部分，上次记录的状态未改动。";
 "The tone status could not be checked: no tone file could be read on this iOS release. The last change may or may not have taken effect." = "无法校验提示音状态：此 iOS 版本上读不到任何提示音文件。上一次更改可能已生效，也可能未生效。";
@@ -135,7 +135,7 @@
 "An original-tone backup exists, but this version has no record of the change." = "存在原始提示音备份，但当前版本没有这次修改的记录。";
 "The original tones are in place." = "当前为原始提示音。";
 "Applied %@ · found original %@" = "应用时间 %@ · 发现原声 %@";
-"The tones on the device are original again. Silence was applied earlier, so either the device restarted or iOS regenerated them." = "设备上的提示音已变回原声。此前应用过静音，说明设备重启过，或 iOS 重新生成了提示音。";
+"The tones on the device are original again. Silence was applied earlier, so either the device restarted or iOS regenerated them." = "设备上的提示音已变回原声。\n\n此前应用过静音，说明设备重启过，或 iOS 重新生成了提示音。";
 "Check" = "检查";
 "Backup" = "备份";
 "Silence" = "静音";
@@ -211,7 +211,7 @@
 "A tone file is missing" = "有一个提示音文件缺失";
 "A tone file is still missing" = "仍有提示音文件缺失";
 "Repair again" = "再修复一次";
-"Dismiss" = "忽略";
+"Dismiss" = "关闭";
 "Putting the tone file back" = "正在放回提示音文件";
 "The tone file was put back from the local backup." = "已用本地备份把提示音文件放回。";
 "Reading %@ left it outside its system folder, and ToneZero put the local backup copy back. That file holds the original audio again, so the silence no longer covers it. Run Check, then apply silence again if you want it silent." = "读取 %@ 时它被留在了系统目录之外，ToneZero 已用本地备份放回。这个文件现在是原始提示音，静音对它不再生效。可以点检查确认，需要的话再执行一次静音。";
@@ -222,11 +222,11 @@
 "Loopback Settings" = "回环设置";
 
 "Legal notice" = "法律提示";
-"In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement. Use only where lawful and with any required consent — you are responsible for compliance where you use this app." = "部分地区法律规定，通话录音必须告知对方。关掉提示音可能违反当地法律。请在确认合法、并已取得对方同意的前提下使用；由此产生的责任由使用者自行承担。";
+"In some jurisdictions the law requires the other party to be notified of a call recording. Disabling the disclosure tone may break that requirement. Use only where lawful and with any required consent — you are responsible for compliance where you use this app." = "部分地区法律规定，通话录音必须告知对方。关掉提示音可能违反当地法律。\n\n请在确认合法、并已取得对方同意的前提下使用；由此产生的责任由使用者自行承担。";
 "System version not verified" = "本机系统版本尚未验证";
 "System version outside supported range" = "本机系统版本超出支持范围";
-"%@ has not been tested with ToneZero. The tone files may or may not be readable. You can still try — nothing is written unless the read succeeds." = "%@ 尚未经过 ToneZero 验证，提示音文件可能读得到也可能读不到。你仍然可以尝试——只有读取成功时才会写入。";
-"%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable. You can still try at your own risk." = "%@ 低于 ToneZero 所适配的系统范围，提示音文件很可能无法访问。你仍可自行尝试。";
+"%@ has not been tested with ToneZero. The tone files may or may not be readable. You can still try — nothing is written unless the read succeeds." = "%@ 尚未经过 ToneZero 验证，提示音文件可能读得到也可能读不到。\n\n你仍然可以尝试——只有读取成功时才会写入。";
+"%@ is below the system range ToneZero was built for, so the tone files are unlikely to be reachable. You can still try at your own risk." = "%@ 低于 ToneZero 所适配的系统范围，提示音文件很可能无法访问。\n\n你仍可自行尝试。";
 "Continue Anyway" = "仍然尝试";
 "%@ has not been verified with ToneZero. Tap \"Continue Anyway\" on the home screen to try it — whether the tone files can be read is decided by the actual operation, not by this list." = "%@ 尚未经过 ToneZero 验证。请先回到首页点「仍然尝试」——能否读到提示音由实际读取决定，而不是由这份支持列表决定。";
 "%@ is outside ToneZero's supported range, so the tone files are unlikely to be reachable. You can still tap \"Continue Anyway\" on the home screen and try." = "%@ 超出 ToneZero 的支持范围，提示音文件很可能无法访问。你仍可回到首页点「仍然尝试」。";
@@ -316,7 +316,7 @@
 "The original tones are not on this device. Change the system language once (Settings › General › Language & Region) to force iOS to regenerate them, then reopen ToneZero." = "这台设备上没有原始提示音。更改一次系统语言（设置 › 通用 › 语言与地区），让 iOS 重新生成，然后重新打开 ToneZero。";
 "The recording tones were silenced. Change the system language once if you want the originals back." = "提示音已静音。想恢复原件时，更改一次系统语言即可。";
 "The tones on this device are already silent. Change the system language once to regenerate the originals, then back them up." = "设备上的提示音已经是静音。更改一次系统语言让 iOS 重新生成原件，然后再备份。";
-"This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change." = "此操作会写入静音文件，覆盖系统录音提示音目录里的现有文件。如果保存过备份，可以一键恢复；否则更改一次系统语言，iOS 会重建原件。";
+"This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change." = "此操作会写入静音文件，覆盖系统录音提示音目录里的现有文件。\n\n如果保存过备份，可以一键恢复；否则更改一次系统语言，iOS 会重建原件。";
 "ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working. Saving a backup is optional: it gives you a one-tap restore, but changing the system language once also brings the originals back." = "ToneZero 会关闭通话录音开始和结束时的两声提示音，录音功能本身不受影响。保存备份是可选的：存了就能一键恢复，但更改一次系统语言也能让原件回来。";
 "ToneZero writes silent files matched to the originals' format and length. A backup is optional — it gives you a one-tap restore. Without one, change the system language once to get the originals back." = "ToneZero 会按原件的格式和时长写入对应的静音文件。备份是可选的：存了就能一键恢复；没有的话，更改一次系统语言即可找回原件。";
 "Reads the call-recording tones back and reports whether they are silent. Needs the loopback tunnel connected and a pairing file imported." = "读回通话录音提示音并报告是否已静音。需要连接回环隧道并已导入配对文件。";
@@ -351,7 +351,7 @@
 "The log is empty." = "日志为空。";
 "Read the log on the phone — no export, no other app. Each entry is a line; the newest one is at the bottom." = "直接在手机上看日志，不用导出、不用换 App。每行一条，最新的一行在最下面。";
 "The recording tones were silenced from the cache, without reading them back. Use the Check action to confirm." = "录音提示音已用缓存的静音件写入，未回读校验。可用“检查”动作确认。";
-"Locked-screen silence ready · cached %1$@ · %2$d files" = "锁屏静音已就绪 · 缓存于 %1$@ · %2$d 个文件";
+"Locked-screen silence ready · cached %1$@ · files: %2$d" = "锁屏静音已就绪 · 缓存于 %1$@ · %2$d 个文件";
 "Locked-screen silence not ready · tap Silence once with the screen unlocked" = "锁屏静音未就绪 · 请在解锁状态点一次“静音”";
 "Locked-screen silence not ready · %@" = "锁屏静音未就绪 · %@";
 "Files" = "文件数";
@@ -390,7 +390,7 @@
 "Original length" = "原件等长";
 "Forget the cached silence?" = "要清除锁屏静音副本吗？";
 "Forget" = "清除";
-"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "在解锁状态下跑一次静音之前，锁屏快捷指令将没有可写入的字节。清除后无法撤销，但副本会用设备上的提示音重新生成。";
+"A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "在解锁状态下跑一次静音之前，锁屏快捷指令将没有可写入的字节。\n\n清除后无法撤销，但副本会用设备上的提示音重新生成。";
 "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "重新配对、导入另一份配对文件、分享当前这份，或设置回环地址。分享按钮放在那一页，因为配对文件是唯一一旦丢失就必须重新配对的数据。";
 "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "试听每个原件的副本，读取当前设备上已安装的提示音，或把全部内容导出为 ZIP。";
 "Pairing writes a new record over the current pairing file. If reading or changing the tones already works on this device, export the pairing file first (the share button on this screen)." = "重新配对会覆盖当前的配对文件。如果这台设备已经能读取或改写提示音，请先用本页的分享按钮导出配对文件。";
@@ -399,7 +399,7 @@
 "Each tone at its own original length. The only combination confirmed on other devices." = "每条按自己的原件时长生成。这是唯一在其他设备上实测可行的组合。";
 "The encoder turns 0.02 s of input into two packets, so the file is about 0.04 s. Much earlier recording start, but not confirmed on other devices." = "编码器会把 0.02 秒输入写成两个 packet，约 0.04 秒。录音开始明显更早，但其他设备上尚未验证。";
 "Writes the three fixed files shipped with the app — m4a 0.01 s, each caf 0.02 s. The shortest possible; fixed bytes do not follow a format change in iOS." = "直接写入随 App 附带的三个固定文件——m4a 0.01 秒，两个 caf 各 0.02 秒。最短，但固定字节不会跟随 iOS 的格式变化。";
-"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "实验性 · 只有原件等长在其他设备上实测可行。若录音失败，请改回「原件等长」。";
+"Experimental · only equal length has been confirmed on other devices. If a recording fails, choose Original length." = "实验性 · 只有原件等长在其他设备上实测可行。\n\n若录音失败，请改回「原件等长」。";
 "Recording starts only after this file finishes, so a shorter silence starts the recording sooner. Original length changes nothing: each tone is regenerated at exactly its own original length — not 0.02 s longer — even though the three lengths differ. The choice reaches the device on the next silence run; the locked-screen copy below is rebuilt straight away." = "录音要等这个文件播完才开始，所以静音越短、录音开始越早。「原件等长」不改动任何东西：每条都按自己的原件时长精确重建——不会多出 0.02 秒——即使三条长度互不相同。这个选择会在下一次静音时写入设备；下方的锁屏副本会立刻重建。";
 "The pairing record Airlift uses to reach the system volume. Keep a copy outside the app: pairing again overwrites this file, and without it the tones cannot be read or changed." = "Airlift 用来访问系统卷的配对记录。请在 App 之外留一份副本：重新配对会覆盖这个文件，而没有它就无法读取或改写提示音。";
 "No pairing file yet. Run Airlift Setup first; the share row appears once the record exists." = "还没有配对文件。先运行 Airlift 设置；配对记录生成后，这里才会出现分享入口。";
@@ -415,7 +415,7 @@
 "The remembered channel is unavailable. Re-detect to choose a channel again." = "已记住的通道当前不可用。请重新检测以再次选择通道。";
 "The app signature does not match what the direct channel needs. Re-detect to try the paired channel." = "应用签名与直写通道所需的不一致。请重新检测以尝试配对通道。";
 "The paired channel needs a pairing file. Run setup to import one." = "配对通道需要配对文件。请运行设置以导入。";
-"The paired channel needs the loopback tunnel. Enable it and re-detect." = "配对通道需要回环隧道。请开启后重新检测。";
+"The paired channel could not reach the loopback tunnel. Connect to Wi-Fi, open LocalDevVPN and connect, then try again." = "配对通道无法通过回环隧道连接这台设备。请连接 Wi-Fi，打开 LocalDevVPN 并连接后重试。";
 "The operation could not be completed. Re-detect the channel and try again." = "操作未能完成。请重新检测通道后重试。";
 
 "Detect a direct channel" = "检测直写通道";
@@ -438,5 +438,205 @@
 "The remembered channel does not support locking. This is a channel capability, not a setting — the paired channel has no file locks." = "已记住的通道不支持锁定。这是通道能力，不是设置项——配对通道没有文件锁。";
 "Unlock before uninstalling" = "卸载前请先解锁";
 "Enable locking" = "启用锁定";
-"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "锁定提示音文件可以防止静音被还原，但也会阻止 iOS 重建它们。卸载或移除 ToneZero 前，请回到这里解锁——否则提示音会一直锁着，直到你更改系统语言。";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock — otherwise the tones stay locked until a system language change." = "锁定提示音文件可以防止静音被还原，但也会阻止 iOS 重建它们。\n\n卸载或移除 ToneZero 前，请回到这里解锁——否则提示音会一直锁着，直到你更改系统语言。";
 "Files unlocked" = "已解锁";
+"A required original tone is missing." = "缺少必需的原始提示音。";
+"Backup archive created." = "备份压缩包已创建。";
+"No tone file could be read." = "无法读取提示音文件。";
+"Only part of the tones could be read." = "只能读取部分提示音。";
+"Restoring the original recording tones" = "正在还原原始录音提示音";
+"Silence could not be generated for this device." = "无法为本设备生成静音。";
+"Some tones could not be read, so the backup is incomplete." = "部分提示音无法读取，备份不完整。";
+"The cached silence is not usable. Open ToneZero and silence once to rebuild it." = "缓存的静音不可用。请打开 ToneZero 并执行一次静音以重建。";
+"The loopback connection dials this address. Leave it blank to use the built-in default (%@)." = "回环连接会拨号到此地址。留空则使用内置默认值（%@）。";
+"The operation could not be completed." = "操作未能完成。";
+"The original recording tones were backed up." = "原始录音提示音已备份。";
+"The original tones are already in place." = "原始提示音已在设备上。";
+"The original tones are not on this device. Change the system language once to regenerate them." = "设备上没有原始提示音。请更改一次系统语言以重新生成。";
+"The original tones could not be backed up." = "无法备份原始提示音。";
+"The original tones were regenerated." = "原始提示音已重新生成。";
+"The recording tones are silent." = "录音提示音已静音。";
+"The remembered channel is unavailable. Re-detect the channel." = "已记住的通道不可用。请重新检测通道。";
+"The silence could not be written." = "静音无法写入。";
+"The tone files could not be read." = "无法读取提示音文件。";
+"The tones on this device are already silent." = "此设备上的提示音已静音。";
+"The tones still have sound: %@" = "这些提示音仍有声音：%@";
+"There is no local backup to restore from." = "没有可用于还原的本地备份。";
+"ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again." = "ToneZero 通过 LocalDevVPN 隧道访问系统提示音文件，该隧道无法在蜂窝网络下工作。请连接 Wi-Fi 后重试。";
+"Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero." = "Wi-Fi 已连接，但回环隧道未连接。请打开 LocalDevVPN，点击连接，然后返回 ToneZero。";
+"Backup export" = "备份导出";
+"Channel" = "通道";
+"Check connection" = "检查连接";
+"Clear history" = "清除记录";
+"Connection" = "连接";
+"Connection works" = "连接正常";
+"First run decides which channel works on this device; later runs follow that channel. No version threshold is enforced." = "首次运行会判定本设备哪个通道可用，之后都沿用它。不按系统版本设置门槛。";
+"LocalDevVPN does not work over cellular — connect to Wi-Fi first." = "LocalDevVPN 无法在蜂窝网络下工作，请先连接 Wi-Fi。";
+"Locking is off by default. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first." = "锁定默认关闭。被锁定的文件能在重装后保留，但会阻止 iOS 重建提示音——如果锁定时卸载了应用，请先回来解锁。";
+"Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock." = "锁定提示音文件可防止静音被还原，但也会阻止 iOS 重建这些文件。\n\n卸载或移除 ToneZero 前，请先回到这里解锁。";
+"Loopback settings" = "回环设置";
+"Make a short test call to confirm the beeps are gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again." = "请打一通简短的测试电话，确认提示音已消失且通话录音仍正常。如果手机之后重启，iOS 可能会恢复提示音——请打开 ToneZero 再次应用静音。";
+"No pairing file yet. The paired channel needs one." = "尚无配对文件。配对通道需要它。";
+"On iOS 27+ you can pair on the device itself: Settings › Privacy & Security › Developer Mode › Pair with ToneZero. The six-dot screen wants your unlock passcode, not the pairing code." = "在 iOS 27 及以上，你可以直接在设备上配对：设置 › 隐私与安全性 › 开发者模式 › 与 ToneZero 配对。六点密码界面需要的是你的解锁密码，不是配对码。";
+"Only the interfaces that carry traffic are listed. The rest belong to iOS — loopback, AirDrop, AirPlay, IPsec side channels, spare SIM planes." = "这里只列出承载流量的接口。其余属于 iOS——回环、AirDrop、AirPlay、IPsec 旁路通道、备用 SIM 通道。";
+"Open pairing setup" = "打开配对设置";
+"Operation failed" = "操作失败";
+"Pairing file" = "配对文件";
+"Pairing lets ToneZero reach the system tone files through the paired channel." = "配对让 ToneZero 通过配对通道访问系统提示音文件。";
+"Pairing setup" = "配对设置";
+"Reading the tones on the device…" = "正在读取设备上的提示音…";
+"Reads the disclosure tones currently installed, so you can compare them with the backup." = "读取当前设备上安装的提示音，以便与备份比较。";
+"Recording starts only after this file finishes, so a shorter silence starts the recording sooner. The choice reaches the device on the next silence run; the locked-screen copy is rebuilt straight away." = "录音要等这个文件播放完才会开始，所以静音越短，录音开始越早。\n\n所选档位将在下次应用静音时生效；锁屏用的副本会立即重建。";
+"Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "在首次改动前保存。卸载或重装应用会一并删除它，请导出 ZIP 以在别处保留副本。";
+"Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation. Changing the system language forces the original tones back." = "开始与结束的告知提示音会被静音替换：默认与各自原始提示音等长，也可以在「设置 › 静音自定义」里改选更短的长度。\n\n更改系统语言会强制恢复原始提示音。";
+"Tap the button to read the tones installed on the device now." = "点按按钮读取当前设备上安装的提示音。";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes." = "让本设备静音的字节数据，用于快捷指令在锁屏时静音提示音。\n\n长度或档位变化时会在设备上重建。";
+"The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular." = "配对通道通过 LocalDevVPN 回环隧道读写文件。该隧道需要 Wi-Fi——无法在蜂窝网络下工作。";
+"The remembered channel does not support locking. This is a channel capability, not a setting." = "已记住的通道不支持锁定。这是通道能力，不是设置项。";
+"This system version is not verified" = "此系统版本尚未验证";
+"ToneZero silences the two beeps iOS plays when a call recording starts and ends. Recording itself keeps working." = "ToneZero 会将通话录音开始与结束时 iOS 播放的两声提示音静音，录音本身照常工作。";
+"Tones on the device" = "设备上的提示音";
+"Working" = "处理中";
+
+/* 3.1 — 检查峰值、缓存与备份边界、手动选择通道 */
+"Apply silence to recording tones?" = "要将录音提示音静音吗？";
+"Restore original tones?" = "要恢复原始提示音吗？";
+"File locking is on. The originals must be unlocked to be written back, so they will be unlocked and left unlocked after the restore." = "文件锁定已开启。写回原始文件前必须先解锁，因此恢复后这些文件会保持解锁状态。";
+"The tones were already silent. The lock-screen silence copy was rebuilt." = "提示音本来就是静音，已重新生成锁屏用的静音副本。";
+"The tones are already silent, but the original-tone backup is missing. Change the system language once to let iOS rebuild the originals, then back them up." = "提示音已是静音，但原始提示音备份缺失。请把系统语言切换一次，让 iOS 重建原始提示音，然后再备份。";
+"Switch channel?" = "要切换通道吗？";
+"Test & switch" = "测试并切换";
+"Use direct channel" = "使用直写通道";
+"Use paired channel" = "使用配对通道";
+"Pick a channel to test it. ToneZero reads the tones through it first and keeps the current channel if the test fails." = "选择一个通道进行测试。ToneZero 会先通过该通道读取提示音，测试失败则保留当前通道。";
+"ToneZero will probe and read the tones through this channel first. Nothing is written, and a channel that cannot reach the tones is not selected. The current channel stays active if the test fails." = "ToneZero 会先探测并通过该通道读取提示音，不会写入任何内容。\n\n无法读取提示音的通道不会被选中。测试失败时当前通道继续有效。";
+"The remembered channel lives inside the app. Uninstalling or reinstalling clears it, so the first run will ask you to detect a channel again." = "记住的通道保存在 App 内部。\n\n卸载或重装会清除它，因此首次运行时会要求重新检测通道。";
+"%@ selected · tone files read to confirm: %d." = "已选择%@ · 已读取 %d 个提示音文件以确认可用。";
+"The tone files could not be read through this channel, so it was not selected." = "无法通过该通道读取提示音文件，因此未选择它。";
+"Not all tone files could be read through this channel, so it was not selected." = "无法通过该通道读取全部提示音文件，因此未选择它。";
+"The channel did not respond. Run setup to detect a channel again." = "该通道没有响应，请重新运行设置以检测通道。";
+"ToneZero began as a rework of AirBeep (GPL-3.0). It keeps AirBeep's pairing, loopback tunnel and container-access pipeline, but replaces the fixed bundled silence with silence generated from this device's own tone — the fixed files could stop call recording. ToneZero is a separate project, not an AirBeep release." = "ToneZero 最初是 AirBeep（GPL-3.0）的改造版本。它保留了 AirBeep 的配对、回环隧道与容器访问管线，但用根据本机提示音生成的静音文件取代了固定的内置静音文件——固定文件可能导致通话录音中断。ToneZero 是独立项目，并非 AirBeep 的发行版。";
+
+/* 3.1 — 锁定开关反映设备的实际锁定状态 */
+"The switch shows whether the files are locked right now, read from the device. A locked file survives reinstall but blocks iOS from rebuilding the tone — if you uninstall while locked, come back and unlock first. ToneZero unlocks automatically before each write and restores the original lock state afterwards." = "开关显示的是从设备读回的文件当前锁定状态。已锁定的文件在重装后仍在，但会阻止 iOS 重建提示音——如果锁定时卸载了应用，请先回来解锁。\n\nToneZero 每次写入前会自动解锁，写入后恢复原有的锁定状态。";
+
+/* 3.2 — 只读探测、向导选档、通道区块梳理、配对错误 */
+"Current channel" = "当前通道";
+"Change Log" = "变更记录";
+"Pairing Setup" = "配对设置";
+"Choose the silence length" = "选择静音时长";
+"Recording starts only after the silence finishes, so a shorter silence starts recording sooner. You can change this later in Settings." = "录音要等静音播完才开始，所以静音越短，录音开始越早。之后可在设置里更改。";
+"Detect channel automatically" = "自动检测通道";
+"Recommended for the first run. The guide picks the silence length and tests which channel can reach the tones. Run it again any time to re-check." = "首次运行推荐用它：向导会让你选静音时长，并测试哪个通道能读到提示音。\n\n任何时候都可以再运行一次重新检测。";
+"Or choose a channel yourself. ToneZero reads the tones through it first and keeps the current channel if the test fails; nothing is written." = "也可以自己指定通道。ToneZero 会先通过该通道读取提示音，测试失败则保留当前通道；不会写入任何内容。";
+"Pairing is already in progress." = "配对正在进行中。";
+"Local Network permission is off. Enable it in Settings › ToneZero › Local Network." = "本地网络权限未开启。请在「设置 › ToneZero › 本地网络」中允许。";
+"Pairing produced an empty file. Approve the pairing request, then try again." = "配对生成的文件为空。请批准配对请求后重试。";
+
+
+/* 3.0 阶段一 — 2.x 升级向导、配对导入校验、取消配对 */
+"Updated to ToneZero 3" = "已升级到 ToneZero 3";
+"Your original-tone backup, pairing record and saved preferences from the previous version were kept. This update adds the silence-length choice and the locked-screen cache — review the steps below; nothing on the device is changed until you run Silence." = "上一版本的原始提示音备份、配对记录和已保存的偏好都保留了。本次更新新增静音时长选择和锁屏缓存——请查看下面的步骤；在你运行「静音」之前，设备上的任何内容都不会改动。";
+"The legal notice you accepted in the earlier version still applies: use the app only where lawful and with any required consent." = "你在上一版本接受的法律告知仍然适用：仅在合法且已取得必要同意的场景下使用本应用。";
+"A pairing file from the previous version was kept. If the direct channel does not work, the paired channel is adopted without pairing again." = "已保留上一版本的配对文件。如果直写通道不可用，将直接采用配对通道，无需重新配对。";
+"Your previous backup and pairing record are already in place." = "你之前的备份和配对记录已经就位。";
+"Cancel pairing" = "取消配对";
+"The pairing file could not be read." = "无法读取该配对文件。";
+"That file is not a pairing record. Choose a pairing plist exported from a pairing tool." = "该文件不是配对记录。请选择由配对工具导出的配对 plist 文件。";
+"The tone files were written, but the change could not be confirmed. Open ToneZero and check the status." = "提示音文件已写入，但无法确认改动是否生效。请打开 ToneZero 检查状态。";
+"The tone files were written, but the file lock could not be restored. Check the lock state in Settings." = "提示音文件已写入，但未能恢复文件锁定。请到设置中检查锁定状态。";
+"Exporting…" = "正在导出…";
+
+/* 3.3 — hotd0g carrier, signature and probe failure guidance */
+"The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first. You can also use the paired channel." = "应用签名与直写通道要求不一致。请用 App ID 与本 Bundle ID 匹配的描述文件重新签名（Signulous 请打开 Match provisioning identifier）。重签会作为新 App 安装，请先导出备份。也可以改用配对通道。";
+"The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again. You can also use the paired channel." = "直写通道找不到可用的载体。请打开一次「文件」，确认「我的 iPhone」下能看到 ToneZero（这个文件夹只放提示音备份），或为「文件」开启 iCloud 云盘，然后重新测试。也可以改用配对通道。";
+"The system refused access to the tone folder on this device. Use the paired channel instead." = "系统拒绝了这台设备上提示音目录的访问。请改用配对通道。";
+"The system service the direct channel uses is not responding. Restart the iPhone and test again; if it still fails, use the paired channel." = "直写通道使用的系统服务没有响应。请重启 iPhone 后重新测试；仍失败请改用配对通道。";
+"The system service the direct channel uses is stuck. Restart the iPhone and test again; if it still fails, use the paired channel." = "直写通道使用的系统服务卡住了。请重启 iPhone 后重新测试；仍失败请改用配对通道。";
+"A required system tone file is missing on this device, so the direct channel cannot be verified. Use the paired channel or check the device." = "这台设备缺少必需的原始提示音文件，无法验证直写通道。请改用配对通道或检查设备。";
+"The direct channel could not read the system tones on this device. Use the paired channel." = "直写通道无法读取这台设备上的系统提示音。请改用配对通道。";
+
+/* build 53 — 通道选择器、按能力显示的设置、瞬时结果、向导静音步骤、配对通道窗口 */
+"In range — supported" = "在支持范围内 — 可用";
+"Not verified on this release." = "此版本尚未验证。";
+"Outside its range (iOS/iPadOS 18.1–27.2 beta 2)." = "超出支持范围（iOS/iPadOS 18.1–27.2 beta 2）。";
+"Apple closed AirTraffic in iOS 27.2 beta 3 — use the direct channel." = "Apple 已在 iOS 27.2 beta 3 关闭 AirTraffic — 请使用直写通道。";
+"The paired channel is only supported through iOS/iPadOS 27.2 beta 2. On this release, use the direct channel." = "配对通道仅支持到 iOS/iPadOS 27.2 beta 2。在此版本上请使用直写通道。";
+"Pairing setup, loopback settings and the pairing file are used only by the paired channel. Choose the paired channel above to prepare them." = "配对设置、回环设置和配对文件只供配对通道使用。\n\n请在上方选择配对通道后再准备。";
+"The direct channel is not decided by the iOS version — the wizard tests it on this device. The paired channel works only on iOS/iPadOS 18.1–27.2 beta 2." = "直写通道不由 iOS 版本决定——向导会在这台设备上实测。配对通道只支持 iOS/iPadOS 18.1–27.2 beta 2。";
+"Tone files locked" = "提示音文件已锁定";
+"Tone files not locked" = "提示音文件未锁定";
+"Locking not available on the paired channel" = "配对通道不支持锁定";
+"The paired channel is not available" = "配对通道不可用";
+"%@ cannot use the paired channel: Apple closed AirTraffic in iOS 27.2 beta 3. Re-detect the channel; the direct channel is tested separately on this device." = "%1$@ 无法使用配对通道：Apple 已在 iOS 27.2 beta 3 关闭 AirTraffic。\n\n请重新检测通道；直写通道会在这台设备上单独实测。";
+"The paired channel is not available on this iOS release. Re-detect the channel and use the direct channel." = "此 iOS 版本无法使用配对通道。请重新检测通道并使用直写通道。";
+"The app signature does not match what the direct channel needs. Re-sign with a profile whose App ID matches this Bundle ID (Signulous: turn on Match provisioning identifier). Re-signing installs a new app, so export your backup first." = "应用签名与直写通道要求不一致。请用 App ID 与本 Bundle ID 匹配的描述文件重新签名（Signulous 请打开 Match provisioning identifier）。重签会作为新 App 安装，请先导出备份。";
+"The direct channel could not find a usable carrier. Open Files once so ToneZero appears under On My iPhone (its folder only holds tone backups), or turn on iCloud Drive for Files, then test again." = "直写通道找不到可用的载体。请打开一次「文件」，确认「我的 iPhone」下能看到 ToneZero（这个文件夹只放提示音备份），或为「文件」开启 iCloud 云盘，然后重新测试。";
+"The system refused access to the tone folder on this device." = "系统拒绝了这台设备上提示音目录的访问。";
+"The system service the direct channel uses is not responding. Restart the iPhone and test again." = "直写通道使用的系统服务没有响应。请重启 iPhone 后重新测试。";
+"The system service the direct channel uses is stuck. Restart the iPhone and test again." = "直写通道使用的系统服务卡住了。请重启 iPhone 后重新测试。";
+"A required system tone file is missing on this device, so the direct channel cannot be verified." = "这台设备缺少必需的原始提示音文件，无法验证直写通道。";
+"The direct channel could not read the system tones on this device." = "直写通道无法读取这台设备上的系统提示音。";
+"You can also try the paired channel." = "也可以尝试配对通道。";
+"Direct channel test failed, and the paired channel is not available on this iOS release." = "直写通道测试未通过，且此 iOS 版本无法使用配对通道。";
+"Silence the recording tones" = "将录音提示音静音";
+"ToneZero backs up the original tones first, then writes the silent copies using the length you chose. This is the step that changes the tones on this iPhone." = "ToneZero 会先备份原始提示音，再按你选择的时长写入静音副本。这一步会修改这台 iPhone 上的提示音。";
+"Original tones are already backed up." = "原始提示音已备份。";
+"The originals are backed up automatically before the first change." = "首次改动前会自动备份原始提示音。";
+"Apply silence" = "应用静音";
+"Apply silence again" = "再次应用静音";
+"On the last step you can make a short test call to confirm the spoken disclosure is gone and call recording still works." = "最后一步可以打一通简短的测试电话，确认人声告知已消失且通话录音仍正常。";
+"No channel is available yet" = "尚无可用通道";
+"The direct channel test did not pass, and the paired channel is not available on this iOS release. You can re-run the channel test later in Settings." = "直写通道测试未通过，且此 iOS 版本无法使用配对通道。稍后可在设置里重新运行通道测试。";
+
+/* build 54 — status eyebrows, unlock note, redesign notes */
+"Action needed" = "需要处理";
+"Recheck due" = "需要复查";
+"Confirmed" = "已确认";
+"Applied" = "已应用";
+"Original" = "原始";
+"Not started" = "尚未开始";
+"Good to know" = "须知";
+"Unlock in Settings" = "在设置中解锁";
+"Unlock before uninstalling ToneZero. A locked tone stays silent and iOS cannot rebuild it." = "卸载 ToneZero 前请先解锁；锁定的提示音会保持静音，iOS 也无法将其重建。";
+
+/* build 55 — paired-channel read failure reasons */
+"The paired channel cannot read the tone files while they are locked. Unlock them on the direct channel first." = "提示音文件处于锁定状态时，配对通道无法读取它们。请先在直写通道解锁。";
+"The paired channel did not respond as expected. Check Pairing setup, then try again." = "配对通道的响应不符合预期。请检查配对设置后重试。";
+
+/* build 56 — always-dark palette, home lock control, wizard channel choice & lock option, compatibility details, paragraph breaks */
+"Lock" = "上锁";
+"Unlock" = "解锁";
+"Lock the tone files?" = "给提示音文件上锁？";
+"Locking the tone files" = "正在锁定提示音文件";
+"Unlocking the tone files" = "正在解锁提示音文件";
+"Tone files locked." = "提示音文件已锁定。";
+"Tone files unlocked." = "提示音文件已解锁。";
+"Some tone files could not be changed." = "部分提示音文件未能更改。";
+"Locking is not available on this channel." = "当前通道不支持锁定。";
+"Lock the tone files after applying silence" = "应用静音后锁定提示音文件";
+"Silence was applied, but the tone files could not be locked." = "静音已应用，但未能锁定提示音文件。";
+"Direct channel works on this device. The paired channel is also available on this iOS release — choose the one to set up." = "直写通道在这台设备上可用，此 iOS 版本也可以使用配对通道——请选择要设置的通道。";
+"Detected and works on this device. No pairing or tunnel needed." = "已在这台设备上检测到并可用，无需配对或回环隧道。";
+"Available on this iOS release. Needs pairing and the loopback tunnel." = "此 iOS 版本可用，需要配对和回环隧道。";
+"Works on this device" = "在这台设备上可用";
+"Not available on this device" = "在这台设备上不可用";
+"Not tested yet" = "尚未测试";
+"Direct channel (hotd0g) is tested upstream on iOS 15.0–27.3 (RC). ToneZero does not gate it by a version number: this verdict comes from the last on-device test, and later iOS releases may still work." = "直写通道（hotd0g）在上游经过测试的系统范围是 iOS 15.0–27.3 (RC)。ToneZero 不按版本号拦截它：上面的结果来自最近一次机上实测，更新的 iOS 版本仍可能兼容。";
+"Paired channel (Airlift/AirTraffic) works only on iOS/iPadOS 18.1–27.2 beta 2. Outside that window Apple closed AirTraffic, so use the direct channel." = "配对通道（Airlift/AirTraffic）只支持 iOS/iPadOS 18.1–27.2 beta 2。超出该范围后 Apple 已关闭 AirTraffic，请改用直写通道。";
+"AirBeep reference" = "AirBeep 项目";
+"ToneZero silences the spoken call-recording notice iOS plays when a recording starts and ends. Recording itself keeps working." = "ToneZero 会把 iOS 在通话录音开始和结束时播放的人声告知静音，录音本身照常工作。";
+"Make a short test call to confirm the spoken notice is gone and call recording still works. If the phone restarts later, iOS may restore the tones — open ToneZero and apply the silence again." = "请打一通简短测试电话，确认人声告知已消失且通话录音仍正常。如果手机之后重启，iOS 可能会恢复提示音——请打开 ToneZero 再次应用静音。";
+
+/* build 58 — accurate "cannot be removed" caveat wording, clearer lock action labels */
+"The three “du… du… du…” countdown beeps and the short “dang” at the start of a recording, and the periodic tone during a long call, are played by iOS from the read-only system volume and cannot be removed. To avoid the periodic tone, keep a single recording to roughly 4 minutes or less." = "录音开头那三声「嘟。。嘟。。嘟。。」计时音和一声「当」开始音，以及长通话中途周期性响起的计时音，都由 iOS 从只读系统分区播放，ToneZero 无法去除。\n\n想避开周期性计时音，可把单次录音控制在约 4 分钟以内。";
+"Lock now" = "上锁";
+
+/* build 59 — motion status in System compatibility, Reduce Motion explanation */
+"Motion effects" = "动态效果";
+"Full motion" = "完整动效";
+"Reduced by system" = "已被系统减弱";
+"Reduce Motion is on in iOS Settings, so ToneZero keeps its animations still (the wordmark and the success scenes). To see them, turn off Settings › Accessibility › Motion › Reduce Motion." = "iOS 设置里开启了「减弱动态效果」，因此 ToneZero 的字标波纹与成功场景彩蛋都会保持静止。想看动效，请到 设置 › 辅助功能 › 动态效果 › 减弱动态效果 关闭它。";
+
+/* build 60 — wizard: environment step only for the paired channel */
+"This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it." = "这一步只为配对通道做准备：直写通道不需要 Wi-Fi 或隧道，会直接跳过这里。";

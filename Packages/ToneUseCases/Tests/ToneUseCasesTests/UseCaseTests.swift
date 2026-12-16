@@ -66,9 +66,108 @@ final class UseCaseTests: XCTestCase {
             diagnostics: DiagMock()
         )
 
-        XCTAssertEqual(result.state, .performed)
+        XCTAssertEqual(result.state, .failed)
+        XCTAssertEqual(result.code, "writeUnverified",
+                       "an unconfirmed write must never be reported as a success")
         XCTAssertEqual(cache.saveCount, 0, "no manifest on an unconfirmed write")
         XCTAssertEqual(cache.clearCount, 1, "stale manifest is cleared instead")
+    }
+
+    func testRestoreUnverifiedReportsFailureAndKeepsRecordedState() async {
+        // Bytes were written, but the read-back still shows the old silent
+        // file: the restore cannot be confirmed.
+        let access = MockAccess(stored: [
+            TestCatalog.start.name: TestCatalog.silence,
+            TestCatalog.stop.name: TestCatalog.silence
+        ])
+        access.readOverride = [
+            TestCatalog.start.name: TestCatalog.silence,
+            TestCatalog.stop.name: TestCatalog.silence
+        ]
+        let backup = BackupMock(
+            storage: [
+                TestCatalog.start.name: TestCatalog.audible,
+                TestCatalog.stop.name: TestCatalog.audible2
+            ],
+            usable: true
+        )
+        backup.silencedWithout = true
+        let status = StatusMock()
+
+        let result = await RestoreOriginal().run(
+            files: TestCatalog.files,
+            access: access,
+            services: SilenceService(),
+            backup: backup,
+            settings: Settings(),
+            status: status,
+            probe: usableProbe(),
+            diagnostics: DiagMock()
+        )
+
+        XCTAssertEqual(result.state, .failed)
+        XCTAssertEqual(result.code, "writeUnverified")
+        XCTAssertEqual(status.restored, 0, "state must not flip to restored without confirmation")
+        XCTAssertTrue(backup.silencedWithout, "remembered restore state stays unchanged")
+    }
+
+    func testUnlockFailureRelocksAlreadyUnlockedFiles() async {
+        let first = TestCatalog.start.systemPath
+        let second = TestCatalog.stop.systemPath
+        let access = MockAccess(
+            stored: [
+                TestCatalog.start.name: TestCatalog.audible,
+                TestCatalog.stop.name: TestCatalog.audible2
+            ],
+            lockedPaths: [first, second]
+        )
+        access.unlockFailurePaths = [second]
+
+        do {
+            _ = try await LockAwareWrite().run(
+                writePayload(
+                    [TestCatalog.silence, TestCatalog.silence],
+                    for: TestCatalog.files
+                ),
+                purpose: .apply,
+                settings: Settings().current(),
+                access: access,
+                verify: { true }
+            )
+            XCTFail("unlock failure should throw")
+        } catch {
+            XCTAssertTrue(access.locked(first),
+                          "a file unlocked before the failure must be locked again")
+            XCTAssertTrue(access.locked(second), "the failed file was never unlocked")
+            XCTAssertFalse(access.stored.values.contains(TestCatalog.silence),
+                           "nothing may be written when unlocking failed")
+        }
+    }
+
+    func testRelockFailureIsSurfacedDistinctlyFromWriteFailure() async {
+        let path = TestCatalog.start.systemPath
+        let access = MockAccess(
+            stored: [TestCatalog.start.name: TestCatalog.audible],
+            lockedPaths: [path]
+        )
+        access.relockFailurePaths = [path]
+
+        do {
+            _ = try await LockAwareWrite().run(
+                writePayload([TestCatalog.silence], for: [TestCatalog.start]),
+                purpose: .apply,
+                settings: Settings().current(),
+                access: access,
+                verify: { true }
+            )
+            XCTFail("relock failure should throw")
+        } catch let error as LockTransactionError {
+            XCTAssertEqual(error, .relockFailed(paths: [path]))
+            XCTAssertEqual(access.stored[TestCatalog.start.name], TestCatalog.silence,
+                           "the write itself did land and must not be reported as a write failure")
+        } catch {
+            XCTFail("expected LockTransactionError, got \(error)")
+        }
     }
 
     // MARK: - 3. Locked on device → unlocked automatically before write
@@ -190,7 +289,32 @@ final class UseCaseTests: XCTestCase {
 
     // MARK: - Supporting scenarios
 
-    func testApplyLocksOnSuccessWhenEnabled() async {
+    func testApplyRestoresRealLockStateRegardlessOfSettingFlag() async {
+        // A file that is ACTUALLY locked must be unlocked for the write and
+        // locked again afterwards — even when the settings flag says false.
+        // This is the wizard/daily case that used to fail with writeFailed.
+        let path = TestCatalog.start.systemPath
+        let access = MockAccess(
+            stored: [TestCatalog.start.name: TestCatalog.audible],
+            lockedPaths: [path]
+        )
+        let report = try! await LockAwareWrite().run(
+            writePayload([TestCatalog.silence], for: [TestCatalog.start]),
+            purpose: .apply,
+            settings: Settings().current(), // lockEnabled = false on purpose
+            access: access,
+            verify: { true }
+        )
+        XCTAssertTrue(report.didUnlock)
+        XCTAssertTrue(report.didRelock)
+        XCTAssertTrue(access.events.contains("lock:\(path)"))
+        XCTAssertTrue(access.locked(path), "an actually-locked file stays locked")
+    }
+
+    func testApplyLeavesUnlockedFileUnlockedEvenIfFlagIsTrue() async {
+        // The old code locked a file purely because a setting flag was on,
+        // which could disagree with the device. The flag is now inert.
+        let path = TestCatalog.start.systemPath
         let access = MockAccess(stored: [TestCatalog.start.name: TestCatalog.audible])
         var settings = Settings()
         settings.snapshot.lockEnabled = true
@@ -201,8 +325,8 @@ final class UseCaseTests: XCTestCase {
             access: access,
             verify: { true }
         )
-        XCTAssertTrue(report.didRelock)
-        XCTAssertTrue(access.events.contains("lock:\(TestCatalog.start.systemPath)"))
+        XCTAssertFalse(report.didRelock)
+        XCTAssertFalse(access.locked(path), "a free file stays free; no drift from a flag")
     }
 
     func testVerifyReportsAudibleThenSilenced() async {
@@ -213,6 +337,9 @@ final class UseCaseTests: XCTestCase {
             status: StatusMock(), probe: usableProbe(), diagnostics: DiagMock()
         )
         XCTAssertEqual(audible.kind, .audible)
+        // Waveform evidence reaches the result: loudest sample is labelled and
+        // measured against a numeric peak, not just a verdict.
+        XCTAssertEqual(audible.metrics[TestCatalog.start.name]?.peakLabel, "-3.5 dB")
 
         let silentAccess = MockAccess(stored: [TestCatalog.start.name: TestCatalog.silence])
         let silent = await VerifyToneStatus().run(
@@ -220,6 +347,8 @@ final class UseCaseTests: XCTestCase {
             status: StatusMock(), probe: usableProbe(), diagnostics: DiagMock()
         )
         XCTAssertEqual(silent.kind, .silenced)
+        XCTAssertEqual(silent.filesChecked, 1)
+        XCTAssertEqual(silent.loudestPeak, "-120.0 dB")
     }
 
     func testVerifyRefusesPartialEvidence() async {

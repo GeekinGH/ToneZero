@@ -21,6 +21,13 @@ protocol Hotd0gBridging: Sendable {
     func fileFlags(_ path: String) -> Hotd0gCallResult
     func setFileLocked(_ path: String, _ locked: Bool) -> Hotd0gCallResult
     func signingInfo() -> Hotd0gSigningInfo
+    /// Drops the cached carrier so an explicit re-probe searches again.
+    func resetCarrier()
+}
+
+extension Hotd0gBridging {
+    /// Fakes that do not model carrier caching need no reset work.
+    func resetCarrier() {}
 }
 
 #if canImport(Hotd0gShimC)
@@ -52,6 +59,10 @@ struct LiveHotd0gBridge: Hotd0gBridging, Sendable {
 
     func signingInfo() -> Hotd0gSigningInfo {
         Hotd0gSigningInfo(dict(hd_signing_info()))
+    }
+
+    func resetCarrier() {
+        hd_reset_carrier()
     }
 
     /// NSDictionary bridges to [String: Any] when the C header declares

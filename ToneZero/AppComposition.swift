@@ -32,6 +32,7 @@ final class AppComposition: ObservableObject {
     /// keeps it alongside the other derived state and out of the backup.
     private let routeStore: FileRouteStore
     private let coordinator: ChannelCoordinator
+    private let executor: SerialExecutor
     private let hotd0g: Hotd0gAdapter
     let accessProvider: RouteAccessProvider
 
@@ -40,36 +41,72 @@ final class AppComposition: ObservableObject {
     /// daily path.
     private let detection = ChannelDetection()
     private let availability: DefaultAirliftAvailability
+    /// Last direct-channel probe verdict, stored separately from the
+    /// remembered route so Settings can still report what the wizard saw
+    /// after the user chooses the paired channel. "ready" or a failure code.
+    private static let directProbeKey = "ToneZeroDirectProbe"
+
+    /// The business façade the UI calls. Owns the production ports and runs
+    /// use cases; the legacy service remains only for UI state (busy/network).
+    /// Built lazily because its settings reader captures `self`.
+    lazy var operations: ToneOperations = {
+        ToneOperations(
+            accessProvider: accessProvider,
+            settings: settingsReader,
+            services: DomainSilenceService(bundled: Self.bundledData(for:)),
+            backup: AppBackupStore(),
+            cache: AppSilenceCache(configuration: SilenceCache.configuration),
+            status: AppStatusReporter(),
+            serial: self.executor,
+            pairedChannelAvailable: { SystemCompatibility.airliftAvailable }
+        )
+    }()
 
     /// Snapshot inputs for the home presenter. The App updates these as the
     /// environment changes; the presenter itself never reads the device.
     @Published var lastResult: UseCaseResult?
-    @Published var systemBlocked = false
-    @Published var lockEnabled = false
+
+    /// The lock state actually read back from the device. This — not a
+    /// user-intent flag — is the single source of truth for the UI toggle and
+    /// for every write: a file left locked by an older install must show as
+    /// locked until it is really unlocked.
+    @Published private(set) var deviceLockedPaths: [String] = []
+
+    /// Mirrors the device fact. Kept as a computed value so the toggle and the
+    /// write path can never disagree.
+    var lockEnabled: Bool { !deviceLockedPaths.isEmpty }
 
     /// Injected by the App so the package never imports the app's network or
     /// pairing types. Both are cheap value reads, not probes of the tone files.
-    private let pairingPathProvider: () -> String?
-    private let tunnelActiveProvider: () -> Bool
-
     init(
         directory: URL? = nil,
-        pairingPath: @escaping () -> String? = { nil },
-        tunnelActive: @escaping () -> Bool = { false }
+        pairingPath: @escaping @Sendable () -> String? = { nil },
+        tunnelActive: @escaping @Sendable () -> Bool = { false }
     ) {
         let base = directory
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         self.routeStore = FileRouteStore(directory: base)
-        self.pairingPathProvider = pairingPath
-        self.tunnelActiveProvider = tunnelActive
 
         let executor = SerialExecutor()
-        let hotd0g = Hotd0gAdapter.make()
+        // The adapter's probe reads one real required tone, so a refusal on
+        // the Library path, a missing tone or an unavailable service is
+        // classified before the wizard's full read runs.
+        let probePath = ToneFileCatalog.standard.first(where: { !$0.optional })?.systemPath
+        let hotd0g = Hotd0gAdapter.make(probePath: probePath)
+        // Pass the readers, not their values at launch: the paired channel
+        // must see the tunnel / pairing file as they are right now, not as
+        // they were when the app started.
         let airlift = AirliftAdapter.make(
-            pairingPath: pairingPath(),
-            tunnelActive: tunnelActive()
+            pairingPath: pairingPath,
+            tunnelActive: tunnelActive,
+            // Re-seed the native transport with the current Wi-Fi / tunnel
+            // host candidates (and any user override) before each paired
+            // session. Without this the Rust side kept stale default hosts
+            // after 3.0 removed the 2.1.6 service wrapper.
+            prepare: { NetworkStatus.syncTargetHostsToAirlift() }
         )
         self.hotd0g = hotd0g
+        self.executor = executor
         self.coordinator = ChannelCoordinator(
             adapters: [.hotd0g: hotd0g, .airlift: airlift],
             executor: executor
@@ -82,6 +119,16 @@ final class AppComposition: ObservableObject {
     /// channel the app uses. No probe happens here.
     var snapshot: AccessSnapshot { accessProvider.snapshot() }
 
+    /// Last on-device verdict for the direct channel: "ready", a failure code,
+    /// or nil when it has never been tested (or the route was reset).
+    var lastDirectProbeCode: String? {
+        UserDefaults.standard.string(forKey: Self.directProbeKey)
+    }
+
+    private func recordDirectProbe(_ code: String) {
+        UserDefaults.standard.set(code, forKey: Self.directProbeKey)
+    }
+
     /// Whether the remembered channel supports locking. Airlift is always
     /// false; hotd0g always true. Read from the coordinator's adapter so there
     /// is no duplicated "which channel has locks" rule in the UI.
@@ -92,14 +139,75 @@ final class AppComposition: ObservableObject {
 
     /// The home view's single entry point: translate the remembered route and
     /// recorded inputs into display values. Pure — safe to call on every render.
+    /// Only a remembered paired route can be blocked by the OS (AirTraffic was
+    /// closed from 27.2 beta 3); the direct route is decided by its own probe.
     func homePresentation(toneState: ToneStateKind) -> HomePresentation {
-        HomePresenter.present(
-            snapshot: snapshot,
+        let current = snapshot
+        return HomePresenter.present(
+            snapshot: current,
             toneState: toneState,
             lastResult: lastResult,
-            systemBlocked: systemBlocked,
-            lockSupported: supportsLocking && lockEnabled
+            routeBlocked: current.route == .airlift && !SystemCompatibility.airliftAvailable,
+            lockSupported: supportsLocking
         )
+    }
+
+    // MARK: - Business operations (use-case façade)
+
+    /// Each wrapper runs one use case through the façade and records the
+    /// structured result for the home failure card. This is the path the UI
+    /// now takes instead of the legacy service's business methods.
+    @discardableResult
+    func backupOriginals() async -> UseCaseResult {
+        let result = await operations.backupOriginals()
+        lastResult = result
+        return result
+    }
+
+    @discardableResult
+    func applySilence() async -> UseCaseResult {
+        let result = await operations.applySilence()
+        lastResult = result
+        return result
+    }
+
+    /// Background-safe silence: cached bytes, one write, no read-back.
+    @discardableResult
+    func applyCachedSilence() async -> UseCaseResult {
+        let result = await operations.applyCachedSilence()
+        lastResult = result
+        return result
+    }
+
+    @discardableResult
+    func restoreOriginals() async -> UseCaseResult {
+        let result = await operations.restoreOriginals()
+        lastResult = result
+        return result
+    }
+
+    @discardableResult
+    func verifyStatus() async -> UseCaseResult {
+        let result = await operations.verifyStatus()
+        lastResult = result
+        CompositionDiagnostics().record(
+            .init(operation: "verify", detail: "\(result.state.rawValue):\(result.code)")
+        )
+        return result
+    }
+
+    @discardableResult
+    func repairTone(_ file: ToneFile) async -> UseCaseResult {
+        let result = await operations.repair(file: file)
+        lastResult = result
+        return result
+    }
+
+    @discardableResult
+    func followSettings() async -> UseCaseResult {
+        let result = await operations.followSettings()
+        lastResult = result
+        return result
     }
 
     // MARK: - Locking (opt-in, direct channel only)
@@ -113,12 +221,22 @@ final class AppComposition: ObservableObject {
     /// (never from a cached flag). Airlift reports all false — no capability.
     func lockedPaths() async -> [String] {
         guard let adapter = try? coordinator.access(for: snapshot.route),
-              adapter.supportsLocking else { return [] }
-        var result: [String] = []
-        for file in ToneFileCatalog.standard where await adapter.isLocked(file.systemPath) {
-            result.append(file.name)
+              adapter.supportsLocking else {
+            deviceLockedPaths = []
+            return []
         }
-        return result
+        // Same FIFO chain as the write use cases: reading the flags while a
+        // write transaction holds them unlocked would show a false "unlocked".
+        let files = ToneFileCatalog.standard
+        let names: [String] = await onSerial { () -> [String] in
+            var found: [String] = []
+            for file in files where await adapter.isLocked(file.systemPath) {
+                found.append(file.name)
+            }
+            return found
+        } ?? []
+        deviceLockedPaths = names
+        return names
     }
 
     /// Explicit unlock, e.g. before uninstalling. Routes through the use case
@@ -128,82 +246,138 @@ final class AppComposition: ObservableObject {
         guard let adapter = try? coordinator.access(for: snapshot.route) else {
             return LockReport(supported: false, lockedPaths: [], unsupportedPaths: [])
         }
-        return await locking.unlock(
-            paths: ToneFileCatalog.standard.map(\.systemPath),
-            access: adapter,
-            probe: snapshot,
-            diagnostics: CompositionDiagnostics()
-        )
+        let paths = ToneFileCatalog.standard.map(\.systemPath)
+        let report = await onSerial {
+            await self.locking.unlock(
+                paths: paths,
+                access: adapter,
+                probe: self.snapshot,
+                diagnostics: CompositionDiagnostics()
+            )
+        } ?? LockReport(supported: false, lockedPaths: [], unsupportedPaths: paths)
+        return report
     }
 
-    /// Opt-in lock, only when the user enabled it and the channel supports it.
+    /// Explicit lock, only when the channel supports it. The user's tap is the
+    /// opt-in; there is no separate "intent" flag to fall out of sync with the
+    /// device. After locking, refresh the read-back mirror.
     @discardableResult
     func lockTones() async -> LockReport {
         guard let adapter = try? coordinator.access(for: snapshot.route) else {
             return LockReport(supported: false, lockedPaths: [], unsupportedPaths: [])
         }
-        return await locking.lock(
-            paths: ToneFileCatalog.standard.map(\.systemPath),
-            access: adapter,
-            settings: settingsReader,
-            probe: snapshot,
-            diagnostics: CompositionDiagnostics()
-        )
+        let paths = ToneFileCatalog.standard.map(\.systemPath)
+        let report = await onSerial {
+            await self.locking.lock(
+                paths: paths,
+                access: adapter,
+                settings: self.settingsReader,
+                probe: self.snapshot,
+                diagnostics: CompositionDiagnostics()
+            )
+        } ?? LockReport(supported: false, lockedPaths: [], unsupportedPaths: paths)
+        if report.supported { _ = await lockedPaths() }
+        return report
     }
 
     // MARK: - One-time channel detection (wizard only)
 
-    /// Runs the full hotd0g business test once. The case restores the originals
-    /// on any failure, so a failed probe never leaves the device half-silenced.
-    /// Only the wizard calls this; daily operations never do.
+    /// Read-only channel check. hotd0g's XPC handshake yields a read-write
+    /// extension, so reaching and reading the tones proves the channel works.
+    /// No tone file is written here — the user's chosen silence mode is applied
+    /// later by ApplySilence. Only the wizard calls this.
     func detectChannel() async -> DetectionResult {
-        let result = await detection.detectHotd0g(
-            files: ToneFileCatalog.standard,
-            hotd0g: hotd0g,
-            services: DomainSilenceService(),
-            settings: Self.currentSettings(),
-            os: Self.currentOS(),
-            availability: availability,
-            routeStore: routeStore,
-            diagnostics: CompositionDiagnostics()
-        )
-        systemBlocked = result.route == .none && !result.needsAirliftSetup
+        let result = await onSerial {
+            await self.detection.detectHotd0g(
+                files: ToneFileCatalog.standard,
+                hotd0g: self.hotd0g,
+                os: Self.currentOS(),
+                availability: self.availability,
+                routeStore: self.routeStore,
+                diagnostics: CompositionDiagnostics()
+            )
+        } ?? DetectionResult(route: .none, needsAirliftSetup: false)
+        if result.route == .hotd0g {
+            recordDirectProbe("ready")
+        } else if result.route == .none {
+            recordDirectProbe(result.failureCode ?? "failed")
+        }
         return result
     }
 
     /// The wizard finished Airlift pairing/tunnel setup: remember that route.
+    /// A closed paired-channel window (27.2 beta 3 and later) refuses to
+    /// remember an unusable paired route.
     func confirmAirlift() -> DetectionResult {
-        detection.confirmAirlift(routeStore: routeStore, diagnostics: CompositionDiagnostics())
+        guard SystemCompatibility.airliftAvailable else {
+            return DetectionResult(route: .none, needsAirliftSetup: false, failureCode: "pairedChannelClosed")
+        }
+        return detection.confirmAirlift(routeStore: routeStore, diagnostics: CompositionDiagnostics())
     }
 
     /// "Re-detect channel" from Settings: forget the route before re-running
     /// the wizard so a prior conclusion cannot linger.
     func resetRoute() {
         detection.reset(routeStore: routeStore)
+        UserDefaults.standard.removeObject(forKey: Self.directProbeKey)
         lastResult = nil
-        systemBlocked = false
+    }
+
+    /// Manual channel choice: probe and read the target channel, remembering
+    /// it only when it can actually reach the tones. No device write happens.
+    func selectChannel(_ route: AccessRoute) async -> ChannelSelectionResult {
+        if route == .airlift && !SystemCompatibility.airliftAvailable {
+            return ChannelSelectionResult(
+                route: route, outcome: .probeFailed, failureCode: "pairedChannelClosed"
+            )
+        }
+        let result = await onSerial {
+            await SelectChannel().run(
+                route: route, coordinator: self.coordinator,
+                files: ToneFileCatalog.standard, routeStore: self.routeStore,
+                diagnostics: CompositionDiagnostics()
+            )
+        } ?? ChannelSelectionResult(
+            route: route, outcome: .probeFailed, failureCode: "channelUnavailable"
+        )
+        if case .selected = result.outcome {
+            lastResult = nil
+        }
+        if route == .hotd0g {
+            if case .selected = result.outcome {
+                recordDirectProbe("ready")
+            } else {
+                recordDirectProbe(result.failureCode ?? "failed")
+            }
+        }
+        return result
+    }
+
+    private func onSerial<T: Sendable>(
+        _ body: @escaping @MainActor () async -> T
+    ) async -> T? {
+        try? await coordinator.runSerialized { await body() }
     }
 
     // MARK: - Environment snapshots
 
-    /// Map the app's three silence choices onto the domain's mode. The two
-    /// enums are intentionally separate so the app's persisted keys stay
-    /// stable when the domain evolves.
-    private static func currentSettings() -> SettingsSnapshot {
-        let appMode = SilenceDuration.mode
-        let domainMode: ToneCore.SilenceMode
-        switch appMode {
-        case .original: domainMode = .original
-        case .generated: domainMode = .generated
-        case .bundled: domainMode = .bundled
-        }
-        return SettingsSnapshot(
-            mode: domainMode,
-            maximumSeconds: SilenceDuration.maximum,
-            lockEnabled: false, // locking is opt-in; the wizard never enables it
-            osBuild: BuildChannel.displayVersion,
-            language: Locale.current.language.languageCode?.identifier ?? "en"
-        )
+    /// The app-bundled fixed silence asset for a tone, used by the "bundled"
+    /// mode. Mirrors the lookup paths the legacy service used.
+    private nonisolated static func bundledData(for file: ToneFile) -> Data? {
+        let bundle = Bundle.main
+        let url = bundle.url(forResource: file.resourceName, withExtension: file.resourceExtension)
+            ?? bundle.url(
+                forResource: file.resourceName,
+                withExtension: file.resourceExtension,
+                subdirectory: "Resources"
+            )
+            ?? bundle.url(
+                forResource: file.resourceName,
+                withExtension: file.resourceExtension,
+                subdirectory: "SilentTones"
+            )
+        guard let url else { return nil }
+        return try? Data(contentsOf: url)
     }
 
     private static func currentOS() -> OSVersionSnapshot {
@@ -220,7 +394,7 @@ final class AppComposition: ObservableObject {
 /// Forwards structured use-case diagnostics into the app log. Sendable because
 /// `ToneZeroLog.append` is thread-safe; the operation/detail stay machine
 /// readable so a log stays grep-friendly.
-private struct CompositionDiagnostics: DiagnosticRecording, Sendable {
+struct CompositionDiagnostics: DiagnosticRecording, Sendable {
     func record(_ record: DiagnosticRecord) {
         ToneZeroLog.shared.append("detect: \(record.operation)=\(record.detail)")
     }
@@ -229,19 +403,14 @@ private struct CompositionDiagnostics: DiagnosticRecording, Sendable {
 /// Reads the app's current settings into the application-layer port. The lock
 /// flag is injected as a closure so it always reflects the live toggle rather
 /// than a value captured at construction time.
-private struct CompositionSettings: SettingsReading, Sendable {
+/// The lock flag closure is only read from the main actor; the struct is
+/// passed by value into the use cases, all of which run on the main actor.
+struct CompositionSettings: SettingsReading, @unchecked Sendable {
     let lockEnabled: () -> Bool
 
     func current() -> SettingsSnapshot {
-        let appMode = SilenceDuration.mode
-        let domainMode: ToneCore.SilenceMode
-        switch appMode {
-        case .original: domainMode = .original
-        case .generated: domainMode = .generated
-        case .bundled: domainMode = .bundled
-        }
-        return SettingsSnapshot(
-            mode: domainMode,
+        SettingsSnapshot(
+            mode: SilenceDuration.mode,
             maximumSeconds: SilenceDuration.maximum,
             lockEnabled: lockEnabled(),
             osBuild: BuildChannel.displayVersion,

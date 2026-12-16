@@ -52,17 +52,32 @@ public struct FollowSilenceSettings: Sendable {
         }
 
         let originals = backup.loadAll()
-        let target = SilenceDuration.generationTarget(
-            mode: config.mode,
-            originalDuration: config.maximumSeconds
-        )
+        let bundled = SilenceDuration.writesBundledBytes(config.mode)
 
         var rebuilt: [(name: String, data: Data, sourceHash: String?)] = []
         for (index, file) in files.enumerated() {
+            if bundled {
+                guard let data = services.bundledData(for: file) else {
+                    cache.clear()
+                    diagnostics.record(
+                        .init(operation: "followSettings", detail: "bundledMissing:\(file.name)")
+                    )
+                    return FollowSettingsResult(kind: .cleared, reason: "bundledMissing")
+                }
+                rebuilt.append((file.name, data, nil))
+                continue
+            }
             guard let original = originals.indices.contains(index) ? originals[index] : nil else {
                 cache.clear()
                 return FollowSettingsResult(kind: .cleared, reason: "originalMissing")
             }
+            let originalDuration = ToneSilence.duration(
+                original, pathExtension: file.originalExtension
+            )
+            let target = SilenceDuration.generationTarget(
+                mode: config.mode,
+                originalDuration: originalDuration
+            )
             guard let data = try? services.generate(
                 matching: original,
                 pathExtension: file.originalExtension,

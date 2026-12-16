@@ -11,10 +11,24 @@ import Foundation
 import ToneCore
 
 public struct DomainSilenceService: SilenceServicing, Sendable {
-    public init() {}
+    /// Resolves the app-bundled fixed silence asset for a tone. Injected by the
+    /// composition root because the package cannot reach the app's Bundle.
+    private let bundled: @Sendable (ToneFile) -> Data?
+
+    public init(bundled: @escaping @Sendable (ToneFile) -> Data? = { _ in nil }) {
+        self.bundled = bundled
+    }
 
     public func isSilent(_ data: Data, pathExtension: String) -> Bool {
         ToneSilence.isSilent(data, pathExtension: pathExtension)
+    }
+
+    public func peakLabel(_ data: Data, pathExtension: String) -> String? {
+        ToneSilence.peakLabel(data, pathExtension: pathExtension)
+    }
+
+    public func peakDBFS(_ data: Data, pathExtension: String) -> Double? {
+        ToneSilence.peakDBFS(data, pathExtension: pathExtension)
     }
 
     public func generate(
@@ -27,5 +41,9 @@ public struct DomainSilenceService: SilenceServicing, Sendable {
             pathExtension: pathExtension,
             targetDuration: targetDuration
         )
+    }
+
+    public func bundledData(for file: ToneFile) -> Data? {
+        bundled(file)
     }
 }

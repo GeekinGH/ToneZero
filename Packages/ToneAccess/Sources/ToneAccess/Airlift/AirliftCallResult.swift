@@ -46,7 +46,7 @@ enum AirliftCallResult: Sendable, Equatable {
         if lower.contains("no such file") || lower.contains("not found") || lower.contains("enoent") {
             return .domain(.originalMissing)
         }
-        return .environment(.channelPatched)
+        return .environment(.unrecognizedResponse)
     }
 }
 

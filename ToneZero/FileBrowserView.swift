@@ -1,25 +1,19 @@
 //
-//  ToneZeroFileBrowserView.swift
+//  FileBrowserView.swift
 //  ToneZero
 //
-//  Browses the two folders ToneZero owns on the device: the original-tone
-//  backup in Documents and the silence cache in Application Support.
-//
-//  The Files app can already reach Documents (the target declares file
-//  sharing), but Application Support is private to the app and never shows up
-//  there. WQ Files can reach both through the worse_query sandbox, but it has
-//  no URL scheme to jump straight to a path. Since both folders are inside
-//  ToneZero's own container, the app can list them directly — no third-party
-//  tool and no sandbox escape required. This screen is that direct view.
+//  Direct view of the two folders ToneZero owns: the original-tone backup in
+//  the private Application Support folder (3.0 layout; 2.x kept it in
+//  Documents) and the derived silence cache. Both live inside the app
+//  container, so no third-party file tool is needed.
 //
 
 import SwiftUI
 import UIKit
 
-struct ToneZeroFileBrowserView: View {
+struct FileBrowserView: View {
     @Environment(\.dismiss) private var dismiss
 
-    /// Which of the two owned folders to show.
     enum Folder: String, Identifiable {
         case backup
         case cache
@@ -35,8 +29,8 @@ struct ToneZeroFileBrowserView: View {
 
         var url: URL {
             switch self {
-            case .backup: return CallRecordingToneService.backupDirectoryURL
-            case .cache: return URL(fileURLWithPath: SilenceCache.directoryPath)
+            case .backup: return TonePaths.backupDirectory
+            case .cache: return TonePaths.cacheDirectory
             }
         }
 
@@ -108,10 +102,12 @@ struct ToneZeroFileBrowserView: View {
                     Section {
                         Label(notice, systemImage: "checkmark.circle.fill")
                             .font(.footnote)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(ToneDesign.signal)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(ToneBackdrop())
             .navigationTitle(folder.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -133,7 +129,7 @@ struct ToneZeroFileBrowserView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "doc.fill")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(ToneDesign.signal)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: file.displayName)
                         .font(.subheadline.monospaced())
@@ -169,5 +165,5 @@ struct ToneZeroFileBrowserView: View {
 }
 
 #Preview {
-    ToneZeroFileBrowserView(folder: .backup)
+    FileBrowserView(folder: .backup)
 }
