@@ -45,7 +45,7 @@ flowchart TB
 
 ### 2.1 自动化入口
 
-快捷指令与 `tonezero://` 共用一层：三个独立 Intent（检查、静音、恢复）都没有参数，统一经 `CallRecordingToneService.runIntentAction` 进入与界面按钮同一条串行队列。自动化与手动点击因此不会并发改同一批文件，前置检查（Wi-Fi、隧道、配对、版本）也只实现一份。
+快捷指令与 `tonezero://` 最终汇到同一处：三个无参数的独立 Intent（检查、静音、恢复）进入 `ToneZeroIntents.swift` 里的 `IntentRunner.run`，URL scheme 则由 `HomeView.handleIncomingURL` 调模型方法。两者都走 `ToneScreenModel.shared`——与界面按钮同一个模型、同一道忙闲判断、同一层操作门面，所以自动化与手动点击不会并发改同一批文件，前置检查（通道就绪、配对通道传输、配对、版本）也只实现一份。
 
 `runIntentAction` 只读一次 `UIApplication.shared.applicationState`，按它分流，而不是按调用方想要什么：
 
@@ -55,9 +55,11 @@ flowchart TB
 | 检查 | `openAppWhenRun` + `.foreground` | 要读；读到一半被挂起会把文件留在原文件夹外 |
 | 恢复 | `openAppWhenRun` + `.foreground` | 要先读当前提示音才知道写什么 |
 
-**不再注册 Siri 短语。** 曾经用 `AppShortcutsProvider` 注册过「ToneZero 静音」和「ToneZero 静音提示音」两句，现在整个 provider 被移除，只剩三个 `AppIntent`。原因是短语这条路走不通：一句短语只能直接触发一个 intent，没有位置先拉起 LocalDevVPN，所以隧道路径下静音必然失败；反过来，用户自己拼的快捷指令可以把 Enable LocalDevVPN 放在前面，再由 Siri 按名字运行整条。另外三个动作的短语共用「…提示音」后缀时，Siri 无法唯一定位，会弹出三条供选；而从那个列表选中会把 App 带到前台，静音随即改走全量路径、要求隧道，等于同一个失败换个入口再来一次。
+**Siri 短语由 `ToneZeroShortcuts` 注册。** 3.0 恢复了 `AppShortcutsProvider`，每个 intent 一句短语：`Is \(.applicationName) active?`、`Silence with \(.applicationName)`、`Restore with \(.applicationName)`，本地化在 `AppShortcuts.strings`（简体中文为「是否已静音」「立即静音」「还原提示音」）。每句都必须带应用名 token（App Intents 的硬性要求）；三句开头的词各不相同、后缀不重复，Siri 能直接区分，不会再弹出消歧列表——那正是早先 provider 在真机上踩到的坑。
 
-移除 provider 不影响的：`AppIntent` 协议本身就会把三个动作放进快捷指令的动作库，已有快捷指令继续可用；`supportedModes = .background` 才是锁屏能跑的原因，跟短语无关。失去的只有系统预置短语和 Spotlight 条目。
+一句短语只能触发一个 intent，没有位置先拉起 LocalDevVPN，所以这套短语配的是设备端缓存而不是隧道：静音短语只写缓存字节，一次写入、不读，锁定屏幕下在两条通道上都能完成。检查与恢复要读，仍保持前台（`openAppWhenRun` + `.foreground`）；配对通道下它们依旧需要 Wi-Fi 与回环隧道，缺任意一项都会立即以 `tunnelDown` 失败（build 64），不再等原生拨号超时。
+
+provider 不改变的部分：三个 `AppIntent` 无论是否用短语都在快捷指令动作库里，用户已有的快捷指令继续可用；锁屏能跑静音靠的是 `supportedModes = .background`，与短语无关。
 
 从早先设计保留下来的两个约束：
 
@@ -131,7 +133,7 @@ flowchart TB
 
 **一次性迁移。** 2.x 与 build 50 之前的 3.0 beta 都把配对与状态放在 `Documents`。首次启动时 `ToneStorage.migrateLegacyLayoutIfNeeded()` 把 `aircard_pairing.plist` / `airlift_pairing.plist` 与 `ToneZeroStatus.json` 迁入私有目录，只有目标已安全写入后才删除 Documents 旧副本（空文件或损坏文件不删源），`Documents/ToneZeroBackups` 原样留在原地。私有目录里的 `.layout-v3-migrated` 标记记录迁移已跑过；它独立于引导完成标记，所以已经完成向导的早期 3.0 beta 仍会迁移数据，但不会被强制重新走向导。build 50/51 的布局不做单独兼容迁移。
 
-### 2.4 向导流程与界面状态（build 53–62）
+### 2.4 向导流程与界面状态（build 53–63）
 
 **向导按实际步骤动态推进。** 步骤为：欢迎 → 选静音时长 → 直写探测 → 环境检查（Wi-Fi 与回环隧道）→ 配对 → 应用静音 → 检查/完成。build 60 把探测放到环境检查之前：直写测试不需要 Wi-Fi 或隧道，所以只有在直写失败且配对通道可用、或用户在探测步骤主动选择配对通道时，才插入环境检查步骤（包括从 2.x 沿用已有配对记录的情况：先确认隧道，再直接沿用配对通道并跳过配对页）。进度只统计本次真正适用的步骤：直写通道共 5 步（`welcome, silenceMode, detection, silence, done`），需要配对通道时 7 步（`plannedSteps` 用 `usesEnvironmentStep` 过滤 `.environment`、用 `usesPairingStep` 过滤 `.pairing`）。返回探测步骤时会清掉这两个标志，下一次点「继续」重新计算路线。返回仍使用真实历史，所以直写路线从最后一步返回时回到「应用静音」，绝不会跳到被跳过的连接设备或配对页。探测步骤只读；只有**应用静音**步骤会写入，成功前「继续」保持禁用。最后的检查按钮不再受系统版本禁用。没有任何可用通道时，最后一页会解释该状态，而不是显示「全部设置完成」。
 
@@ -145,9 +147,13 @@ flowchart TB
 
 **应用静音步骤的进度位置与紧凑布局（build 62）。** 向导进行中卡片原本位于滚动区与底部「上一步 / 继续」之间：卡片出现时从下方挤压 ScrollView，「应用静音」按钮被裁切，看起来像浮在按钮上的进度条。现在 `busyCard` 移到 `progress` 之下紧贴「Step 4 of 5」，顶部随时可见且不再遮挡按钮；检测步骤与静音步骤里各自的内联进度行已删除，卡片在检测时直接显示「正在测试直写通道…」。静音步骤改为更紧凑的排版：整体间距从 14 降到 10 pt，备份卡与锁定卡内边距 18 → 12 pt，锁定图标块 34 → 28 pt，锁定卡内部间距 12 → 6 pt；锁定提示原先含一个空行（`\n\n`）而在中英文都多占一行，现改为同一段文字。这样无论是未操作、应用成功（出现「录音提示音已静音。」）还是操作进行中，底部的「最后一步可以打一通简短的测试电话…」提示都无需下拉即可看到。
 
+**快速模式缓存的模式漂移与首页就绪提示（build 63）。** `AppSilenceCache` 以前在创建时把 `SilenceCache.configuration`（包含当时选中的静音档位）存成快照。用户在设置里切换档位（例如「内置极限」→「原件等长」）时，`FollowSilenceSettings` 重新生成的缓存文件写入了新档位的字节，但清单仍盖着旧档位——同一会话里清单与启动时的快照一致所以快捷指令还能写；重新启动后当前档位与清单不再一致，`isReady()` 每次都失败，日志只留下一行 `applyCached=cacheUnavailable`，必须删掉缓存重建才恢复。现在 `AppSilenceCache` 每次访问都按当前档位解析配置；`FollowSilenceSettings` 在仅档位不一致（`silenceSettingChanged`）时用备份原件重新生成本地缓存（`.bundled` 用随 App 的固定文件），缓存缺失留给第一次完整运行，系统/语言/生成器/文件损坏则原样保留给下一次设备读取，不再用旧备份硬造；重建失败会清掉过时缓存，设备写入成功但缓存保存失败会记 `cacheSaveFailed` 并清掉缓存。`applyCachedSilence` 失败时记录 `cacheUnavailable:<原因>`（如 `silenceSettingChanged`、`systemUpdated`、`damaged:<文件名>`），启动行打印 `selected=<当前档位>, key=<清单判定>`，导出的日志可直接看出清单档位与当前设置是否一致。首页在直写/配对通道下恢复显示锁屏静音（快速模式）就绪行：未就绪用琥珀色显示「锁屏静音未就绪 · 请在解锁状态点一次“静音”」及具体原因或无备份提示，就绪用次要色显示缓存时间与文件数；首页与设置共用 `quickModeSummary`，且摘要会校验缓存文件（`validatedSummary`），不会出现“显示已就绪但快速写入被拒”的情况；从后台回到首页会重新读取缓存。快速写入成功后会记录已应用的档位，可选项（`StartDisclosure.caf`）不在缓存里时不再让整次快速写入失败。
+
+**配对通道的隧道前置判断（build 64）。** 选中配对通道而 LocalDevVPN 未连接时，首页虽然显示琥珀色隧道横幅，检查、静音、恢复原件与备份仍可点击；点下去会进入原生传输，在候选主机间耗完约 18 秒的拨号预算才报 `tunnelDown`。现在 `ToneOperations` 接收实时 `pairedTransportReady` 闭包（Wi-Fi 加回环隧道），在建立会话前就直接以 `tunnelDown` 拒绝配对通道的读写；`AppComposition.selectChannel` 用同一判断拒绝切到配对通道；`ToneScreenModel` 在 `perform` 开头刷新接口状态，发布 `pairedTransportBlocked` / `pairedTransportReady` / `pairedTransportMessage`，首页据此禁用检查、静音、恢复与备份四个动作。向导的「连接设备」页在 Wi-Fi 与回环隧道两行都变绿前禁用「继续」，并用琥珀提示点名缺哪一项；其「应用静音」与「检查状态」按钮遵循同一规则。配对设置在 App 回到前台时刷新状态行，两项未就绪前禁用「检查连接」。直写通道完全不受这些标志影响。
+
 **设计文档随需求同步。** 通道规则、向导步骤或界面行为发生变化时，同一轮修改同时更新两份 README、两份 TECHNICAL_DESIGN 和 `RELEASE_NOTES.md`。
 
-**视觉语言（build 54–62）。** 界面不再沿用 AirBeep 那种系统分组列表观感。`ToneDesign.swift` 定义了从 App 图标提取的色板，build 56 把其中的深色夜航版本作为唯一配色：深海军蓝底与面板、电光蓝/青色信号色、配对通道路线用靛紫、警示用琥珀/危险红，圆体排版、细描边卡片面板、图标块、带图标的提示，以及带按压反馈的按钮（0.97 缩放、0.16 秒 ease-out、禁用时压暗）。`ToneDesign.dynamic` 始终返回深色令牌；Info.plist 的 `UIUserInterfaceStyle = Dark` 与根视图的 `.preferredColorScheme(.dark)` 让系统控件、弹窗和提示在手机浅色模式下也保持深色。共享 `ToneBackdrop` 只保留顶部柔和蓝青渐变（build 54 的两道细弧已删除——看起来像屏幕上的毛发）。**动效（build 57–58）：** 首页隐藏导航栏，品牌字标移入页面顶部成为 `ToneWordmark`——27 pt 的紧凑 TONEZERO（按 build 58 反馈不再放大，反而略微收小），字母背后有一层 4 秒周期明暗的信号色柔光，一道白色亮芯、青色描边、宽 70% 字宽的高光由任务循环驱动约每 3.6 秒扫过一次、两端各停 0.65 秒，开头信号圆点每 2.4 秒外扩一圈。`ToneFireflyBorder` 取代 `TonePrimaryButton` 与填充 `ToneChipButton` 上静止的亮线，改为分层修剪描边：光晕（模糊、+3.2 pt）、渐淡尾迹、白色中段与加粗的白色亮头帽（两层阴影），覆盖 30% 周长，每 3.2 秒绕一圈（胶囊按钮 3.0 秒）；`TonePrimaryButton` 的外发光也以同一周期在 22%–46% 透明度之间呼吸。`ToneBackdrop` 顶部光晕在 70%–100% 之间呼吸。**场景彩蛋（build 58）：** `ToneScreenModel` 在真正成功时发布一次性 `ToneMotionCue`（`.silence` 只对应真实写入码 `silenced` / `silencedQuick` / `rebuiltAtNewLength`，绝不包括「已静音」；`.lock` / `.unlock` 在锁定切换成功时发布）。`ToneFireflyRitual` 用 Canvas 叠加层按 cue 播放对应场景并在时长结束后自动移除：`.silence` 从刻度环外扩两圈涟漪，同时 12 颗青白萤火以正弦摇摆上升，持续 2.6 秒；`.lock` 12 颗琥珀色萤火沿螺旋路径收向锁图标、外圈光环收拢并在末尾短促闪光；`.unlock` 12 颗青色萤火在扩散光环中四散飞出（两者各 1.6 秒）。粒子参数由下标的确定性哈希得出，状态里不存数组，各帧一致。开启 `accessibilityReduceMotion` 时，其余动效退回静止字标 / 静态高光 / 满强度光晕，场景完全不播放，只由顶部提示确认。首页围绕状态控制台重做：刻度环 `ToneDial`、状态眉标（需要处理 / 需要复查 / 已确认 / 已应用 / 原始 / 尚未开始）、锁定块（含卸载前解锁提醒与首页直接锁定/解锁），以及「须知」卡片——其中静音说明为「默认与各自原始提示音等长，也可在设置里改选更短长度」。锁定那一行的操作按钮在未锁定时显示「上锁」、已锁定时显示「解锁」（build 58：原来未锁定时写「锁定」，与左边的「提示音文件未锁定」并排读起来矛盾；确认弹窗按钮同步改为「上锁」，弹窗标题中文改为「给提示音文件上锁？」，「Lock / Lock now」英文分别保留为标题与按钮）。同一张卡片以及全新安装的欢迎步骤还恢复了 2.x 的说明并在 build 58 校正为：录音开头那三声「嘟。。嘟。。嘟。。」计时音和一声「当」开始音，以及长通话中途周期性响起的计时音，都由 iOS 从只读系统分区播放，无法去除，并提示把单次录音控制在约 4 分钟以内可避开周期性计时音。向导的欢迎与完成文案改为明确说静音的是人声告知，不再称「beeps」，避免与限制说明矛盾。「设置」入口是顶部那一行里的胶囊按钮，与通道胶囊和「检测」按钮同样式。首页与设置里的长说明按语义分成多段。设置页与向导改为由细描边面板组成的滚动页，而非 `List`/`Form` 分组；三档静音时长用单选卡片，向导进度改为分段条。次级页面隐藏系统列表背景并使用同一背景与色调。**build 59——动效真正跑起来，并且状态可见。** build 57–58 的流光其实从没动过：`ToneFireflyBorder` 把 `phase` 状态从 0 动画到 1，各层修剪值经取模环绕后首尾完全相同，SwiftUI 在相同的起止值之间插值，结果静止——对模拟器帧做像素差分可见按钮区域毫无变化。现改为 `TimelineView(.animation(minimumInterval: 1/30))` 逐帧重算环绕相位，间隔截图确认亮头真正沿按钮边缘移动。为区分「手机不支持动态」和「系统开关打开」，设置 › 系统兼容性新增「动态效果」一行读取 `accessibilityReduceMotion`（「完整动效」/「已被系统减弱」，后者用琥珀色并附提示指明 设置 › 辅助功能 › 动态效果 › 减弱动态效果 的关闭路径）；首页每次启动通过 `UIAccessibility.isReduceMotionEnabled` 在运行时日志记录 `motion: system reduceMotion=on|off`。**build 60——字标动效更平静、按钮静止、向导顺序校正。** 字标高光此前只到字中段就结束（build 57–59）：`.overlay` 直接给移动渐变加遮罩，遮罩文字被居中在 70% 宽的光带上，而不是对齐整个字标。`ToneWordmark` 现改为无缝循环的三道细波纹光带（`ripplePattern`：透明 → signalBright → 白 → signalBright → 透明，平铺两份），由 `TimelineView`（`minimumInterval: 1/30`，一圈 5.2 秒）逐帧驱动，放在固定字宽并裁剪的容器内，再以字标文字 `mask(alignment: .leading)` 按字宽精确遮罩，因此每道波纹都会照亮全部字母、包括最后一个 O。基础字色被压暗（ink 0.66 → 0.40），让波纹呈现为光拂过字面。`TonePrimaryButton` 与填充 `ToneChipButton` 上的旋转 `ToneFireflyBorder` 已删除（转得过快、亮头过粗，看起来像转动的灯），恢复为静态白色亮边与稳定阴影，仅保留按压缩放反馈；一次性的静音/上锁/解锁场景 `ToneFireflyRitual` 保留。向导改为先测试直写通道，只为配对路线展示连接设备步骤（见 2.4）；该页提示写明直写通道不需要 Wi-Fi 或隧道、会直接跳过此步。**build 61——对齐与文案清理。** 首页「变更记录」卡片原来使用 `ToneCard` 的 18 pt 内边距，整体 70 pt 高，明显高于 56 / 52 pt 的操作按钮。`ToneCard` 新增 `padding` 参数；「变更记录」用 11 pt 内边距包住 34 pt 行高得到 56 pt，同时 `ToneSecondaryButton` 从 52 提高到 56 pt，使主按钮、次按钮与记录卡片同高。设置 › 系统兼容性的配对通道状态显示「在支持范围内 — 可用」，末尾不加句号。「减弱动态效果」提示不再提到已删除的按钮流光边。文案与图标更新已在两份词条中同步（各 584 条）。**build 62——静音步骤的进度卡与布局。** 向导的进行中卡片从滚动区下方移到步骤进度条之下（紧贴「Step 4 of 5」），不再挤压 ScrollView 或遮挡「应用静音」按钮；检测与静音步骤里的重复内联进度行删除。静音步骤压缩间距（14 → 10 pt）、备份与锁定卡内边距（18 → 12 pt）、锁定图标块（34 → 28 pt）和卡片内间距（12 → 6 pt），锁定提示去掉空行改为单段落，底部的测试通话提示在空闲、已应用与进行中三种状态都完整可见。
+**视觉语言（build 54–64）。** 界面不再沿用 AirBeep 那种系统分组列表观感。`ToneDesign.swift` 定义了从 App 图标提取的色板，build 56 把其中的深色夜航版本作为唯一配色：深海军蓝底与面板、电光蓝/青色信号色、配对通道路线用靛紫、警示用琥珀/危险红，圆体排版、细描边卡片面板、图标块、带图标的提示，以及带按压反馈的按钮（0.97 缩放、0.16 秒 ease-out、禁用时压暗）。`ToneDesign.dynamic` 始终返回深色令牌；Info.plist 的 `UIUserInterfaceStyle = Dark` 与根视图的 `.preferredColorScheme(.dark)` 让系统控件、弹窗和提示在手机浅色模式下也保持深色。共享 `ToneBackdrop` 只保留顶部柔和蓝青渐变（build 54 的两道细弧已删除——看起来像屏幕上的毛发）。**动效（build 57–58）：** 首页隐藏导航栏，品牌字标移入页面顶部成为 `ToneWordmark`——27 pt 的紧凑 TONEZERO（按 build 58 反馈不再放大，反而略微收小），字母背后有一层 4 秒周期明暗的信号色柔光，一道白色亮芯、青色描边、宽 70% 字宽的高光由任务循环驱动约每 3.6 秒扫过一次、两端各停 0.65 秒，开头信号圆点每 2.4 秒外扩一圈。`ToneFireflyBorder` 取代 `TonePrimaryButton` 与填充 `ToneChipButton` 上静止的亮线，改为分层修剪描边：光晕（模糊、+3.2 pt）、渐淡尾迹、白色中段与加粗的白色亮头帽（两层阴影），覆盖 30% 周长，每 3.2 秒绕一圈（胶囊按钮 3.0 秒）；`TonePrimaryButton` 的外发光也以同一周期在 22%–46% 透明度之间呼吸。`ToneBackdrop` 顶部光晕在 70%–100% 之间呼吸。**场景彩蛋（build 58）：** `ToneScreenModel` 在真正成功时发布一次性 `ToneMotionCue`（`.silence` 只对应真实写入码 `silenced` / `silencedQuick` / `rebuiltAtNewLength`，绝不包括「已静音」；`.lock` / `.unlock` 在锁定切换成功时发布）。`ToneFireflyRitual` 用 Canvas 叠加层按 cue 播放对应场景并在时长结束后自动移除：`.silence` 从刻度环外扩两圈涟漪，同时 12 颗青白萤火以正弦摇摆上升，持续 2.6 秒；`.lock` 12 颗琥珀色萤火沿螺旋路径收向锁图标、外圈光环收拢并在末尾短促闪光；`.unlock` 12 颗青色萤火在扩散光环中四散飞出（两者各 1.6 秒）。粒子参数由下标的确定性哈希得出，状态里不存数组，各帧一致。开启 `accessibilityReduceMotion` 时，其余动效退回静止字标 / 静态高光 / 满强度光晕，场景完全不播放，只由顶部提示确认。首页围绕状态控制台重做：刻度环 `ToneDial`、状态眉标（需要处理 / 需要复查 / 已确认 / 已应用 / 原始 / 尚未开始）、锁定块（含卸载前解锁提醒与首页直接锁定/解锁），以及「须知」卡片——其中静音说明为「默认与各自原始提示音等长，也可在设置里改选更短长度」。锁定那一行的操作按钮在未锁定时显示「上锁」、已锁定时显示「解锁」（build 58：原来未锁定时写「锁定」，与左边的「提示音文件未锁定」并排读起来矛盾；确认弹窗按钮同步改为「上锁」，弹窗标题中文改为「给提示音文件上锁？」，「Lock / Lock now」英文分别保留为标题与按钮）。同一张卡片以及全新安装的欢迎步骤还恢复了 2.x 的说明并在 build 58 校正为：录音开头那三声「嘟。。嘟。。嘟。。」计时音和一声「当」开始音，以及长通话中途周期性响起的计时音，都由 iOS 从只读系统分区播放，无法去除，并提示把单次录音控制在约 4 分钟以内可避开周期性计时音。向导的欢迎与完成文案改为明确说静音的是人声告知，不再称「beeps」，避免与限制说明矛盾。「设置」入口是顶部那一行里的胶囊按钮，与通道胶囊和「检测」按钮同样式。首页与设置里的长说明按语义分成多段。设置页与向导改为由细描边面板组成的滚动页，而非 `List`/`Form` 分组；三档静音时长用单选卡片，向导进度改为分段条。次级页面隐藏系统列表背景并使用同一背景与色调。**build 59——动效真正跑起来，并且状态可见。** build 57–58 的流光其实从没动过：`ToneFireflyBorder` 把 `phase` 状态从 0 动画到 1，各层修剪值经取模环绕后首尾完全相同，SwiftUI 在相同的起止值之间插值，结果静止——对模拟器帧做像素差分可见按钮区域毫无变化。现改为 `TimelineView(.animation(minimumInterval: 1/30))` 逐帧重算环绕相位，间隔截图确认亮头真正沿按钮边缘移动。为区分「手机不支持动态」和「系统开关打开」，设置 › 系统兼容性新增「动态效果」一行读取 `accessibilityReduceMotion`（「完整动效」/「已被系统减弱」，后者用琥珀色并附提示指明 设置 › 辅助功能 › 动态效果 › 减弱动态效果 的关闭路径）；首页每次启动通过 `UIAccessibility.isReduceMotionEnabled` 在运行时日志记录 `motion: system reduceMotion=on|off`。**build 60——字标动效更平静、按钮静止、向导顺序校正。** 字标高光此前只到字中段就结束（build 57–59）：`.overlay` 直接给移动渐变加遮罩，遮罩文字被居中在 70% 宽的光带上，而不是对齐整个字标。`ToneWordmark` 现改为无缝循环的三道细波纹光带（`ripplePattern`：透明 → signalBright → 白 → signalBright → 透明，平铺两份），由 `TimelineView`（`minimumInterval: 1/30`，一圈 5.2 秒）逐帧驱动，放在固定字宽并裁剪的容器内，再以字标文字 `mask(alignment: .leading)` 按字宽精确遮罩，因此每道波纹都会照亮全部字母、包括最后一个 O。基础字色被压暗（ink 0.66 → 0.40），让波纹呈现为光拂过字面。`TonePrimaryButton` 与填充 `ToneChipButton` 上的旋转 `ToneFireflyBorder` 已删除（转得过快、亮头过粗，看起来像转动的灯），恢复为静态白色亮边与稳定阴影，仅保留按压缩放反馈；一次性的静音/上锁/解锁场景 `ToneFireflyRitual` 保留。向导改为先测试直写通道，只为配对路线展示连接设备步骤（见 2.4）；该页提示写明直写通道不需要 Wi-Fi 或隧道、会直接跳过此步。**build 61——对齐与文案清理。** 首页「变更记录」卡片原来使用 `ToneCard` 的 18 pt 内边距，整体 70 pt 高，明显高于 56 / 52 pt 的操作按钮。`ToneCard` 新增 `padding` 参数；「变更记录」用 11 pt 内边距包住 34 pt 行高得到 56 pt，同时 `ToneSecondaryButton` 从 52 提高到 56 pt，使主按钮、次按钮与记录卡片同高。设置 › 系统兼容性的配对通道状态显示「在支持范围内 — 可用」，末尾不加句号。「减弱动态效果」提示不再提到已删除的按钮流光边。文案与图标更新已在两份词条中同步（各 584 条）。**build 63——快速模式缓存与首页提示。** 缓存配置改为每次访问实时解析（不再在启动时快照当前档位）；`FollowSilenceSettings` 在 `silenceSettingChanged` 时从备份原件/内置资源本地重建缓存，其余不可用状态保留给下一次设备读取；`applyCachedSilence` 日志带具体原因，启动行含 `selected=` 与 `key=`；首页恢复显示锁屏静音（快速模式）就绪行，与设置共用 `quickModeSummary`，摘要改为校验缓存字节；快速写入记录应用档位并兼容缺失可选提示音。**build 62——静音步骤的进度卡与布局。** 向导的进行中卡片从滚动区下方移到步骤进度条之下（紧贴「Step 4 of 5」），不再挤压 ScrollView 或遮挡「应用静音」按钮；检测与静音步骤里的重复内联进度行删除。静音步骤压缩间距（14 → 10 pt）、备份与锁定卡内边距（18 → 12 pt）、锁定图标块（34 → 28 pt）和卡片内间距（12 → 6 pt），锁定提示去掉空行改为单段落，底部的测试通话提示在空闲、已应用与进行中三种状态都完整可见。
 
 ## 3. 音频处理
 
@@ -240,17 +246,18 @@ ToneZero 请求以下系统文件的容器级访问权限：
 
 ### 5.3 Wi-Fi 与回环隧道
 
-每一次设备操作——备份、静音、恢复、检查——都要通过 LocalDevVPN 隧道读写文件。LocalDevVPN 无法在蜂窝网络下工作。
+只有配对通道（AirTraffic）经由回环隧道访问设备；直写通道不需要 Wi-Fi，也不需要隧道。LocalDevVPN 无法在蜂窝网络下工作。
 
-就绪判断由三部分组成：
+就绪只从接口表（`getifaddrs`）读取——不做路由探测、不做带超时的连通测试、也没有后台监听：
 
-- **Wi-Fi**：接口表里 `en0` 已 UP，且带 IPv4 或非 link-local 的 IPv6 地址。IPv6-only 网络同样算在线。`NWPath` 只作为“网络变了”的触发器，不作为判定依据——回环 VPN 接管默认路由后，它会误报 Wi-Fi 不可用。
+- **Wi-Fi**：`en0` 已 UP，且带 IPv4 或非 `fe80::/10` 的 IPv6 地址。IPv6-only 网络同样算在线。
 - **隧道接口**：存在 `utun`／`ipsec`／`tap`／`ppp` 接口，已 UP，且带 IPv4 地址。系统自带的 `utun` 通常只有 link-local IPv6，因此不会被误认成回环隧道。
-- **真实探测**：通过隧道读取 PosterBoard 容器，3 秒超时并带短缓存。
 
-状态机只有三种阻塞态：`.noWiFi`、`.noTunnel`、`.tunnelUnreachable`。L1 全部恢复时必须回到 `.unknown`。旧版本在 L1 通过时保留旧值，导致 Wi-Fi 或 VPN 重新打开后仍显示未连接、操作被持续拒绝；现在只有探测失败才会进入 `.tunnelUnreachable`，并在接口变化时清除。
+`ToneScreenModel.updateNetwork()` 把这两个布尔值映射为 `.noWiFi`、`.noTunnel` 或 `.unknown`，接口集合变化时清除 `.tunnelUnreachable`。重新读取的时机：首页出现或回到前台（`scenePhase == .active`）、向导环境页出现、配对页出现或重新激活、以及每次操作开始——`perform` 与 `ToneOperations` 门面都会再读一次实时 `NetworkStatus`，过期的已发布值无法启动会话。
 
-首次向导的环境页直接读上面两个接口信号，不再从就绪枚举反推；开关 Wi-Fi 或 VPN 时两行状态由 `NWPathMonitor` 触发自动刷新。这一页刻意不放手动检查按钮：配对在下一步才做，此时发起探测只能得到“尚未配对”这一个结论。
+**build 64 在任何原生拨号之前用这份状态拦住配对通道。** 路由为 `.airlift` 且缺 Wi-Fi 或隧道时，首页横幅点名缺的是哪一项，检查、静音、恢复与备份全部禁用；`ToneScreenModel.perform`、`ToneOperations.usableAccess()`／`routeFailureCode()` 与 `AppComposition.selectChannel` 一律立即返回 `tunnelDown`（切通道时返回 `.probeFailed` 并带同一错误码）。没有这道闸门时，原生 `idevice_ffi` 隧道提供方会在最多七个候选主机上尝试六轮、耗完约 18 秒拨号预算才报 `tunnelDown`——这就是用户看到的问题。
+
+首次向导的环境页读取同样的两个接口信号，缺哪一项就在状态卡下用琥珀提示点名，并在两项都满足前按住「继续」；静音步与完成步在配对传输被阻塞时同样禁用设备按钮并显示同一句提示。这一页依然刻意不放手动检查按钮：配对在下一步才做，此时探测只能得到「尚未配对」这一个结论。配对页的「检查连接」遵循同一规则——两行缺任意一项即禁用，`checkConnection()` 会先重读接口表，缺项时直接返回提示文案，不启动 RSD 容器查找。
 
 ### 5.4 自定义连接目标
 
@@ -432,7 +439,7 @@ GitHub Actions 工作流从源码构建 unsigned IPA：
 - 发布正文取自仓库根目录的 `RELEASE_NOTES.md`，不再写在 workflow 里；
 - 发布完成后自动重写 `altstore-source.json` 并提交回 main，签名工具里的更新不需要人工维护。
 
-`RELEASE_NOTES.md` 的首行必须正好是 `## v<版本>`。`scripts/compose-release-notes.py` 会校验这一点，不一致就让构建失败——正文以前硬编码在 workflow 里，写的是某一版的内容，下一个 tag 会原样复用，等于把已经过时的说明（甚至已被推翻的结论）再发布一次。文末的 `<!-- build-info -->` 占位符由同一个脚本替换成 commit、构建时间和 SHA-256。本地可以先跑 `python3 scripts/compose-release-notes.py --check v2.1.2` 确认对得上。
+`RELEASE_NOTES.md` 的首行必须正好是 `## v<版本>`。`scripts/compose-release-notes.py` 会校验这一点，不一致就让构建失败——正文以前硬编码在 workflow 里，写的是某一版的内容，下一个 tag 会原样复用，等于把已经过时的说明（甚至已被推翻的结论）再发布一次。**发布正文只取第一节**：脚本遇到下一个 `## ` 标题就截断，留在下面的旧版本（beta、上一正式版）段落永远不会混进发布说明（v3.0.0 的页面曾把全部 beta 和 2.1.6 一并带出，已在原页面原地修正，未重新构建）。节内若有 `<!-- build-info -->` 占位符就替换为构建信息，没有则在节尾追加 commit、构建时间、产物大小与 SHA-256。本地可以先跑 `python3 scripts/compose-release-notes.py --check v2.1.2` 确认首行对得上。
 
 用一个 tag 只构建一次是工作流的约定，但 GitHub 侧的事件可能迟到（2026-12-03 的 Actions 故障里，tag push 的事件晚了九分钟才投递）。所以在本地盯构建时用 `scripts/watch-release.sh <tag>`，而不是 `gh run watch <id>`：前者按 tag 列出全部 run，多于一个会单独报出来，因为两个 run 会先后写同一份 `altstore-source.json`，后发布的资产可能和前一个写下的字节数对不上。
 
