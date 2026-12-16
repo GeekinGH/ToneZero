@@ -44,9 +44,15 @@ enum SilenceCache {
         ToneCore.SilenceCache(configuration: configuration)
     }
 
-    /// Display-only view for the Settings badge. Never hashes the tone files.
+    /// Display view for the Home and Settings rows. Validates the cached
+    /// bytes as well as the manifest so the badge cannot read "ready" while
+    /// the quick path (`AppSilenceCache.isReady`) would refuse, e.g. after a
+    /// cached file was removed or damaged.
     static func summary() -> ToneCore.SilenceCacheSummary {
-        cache.summary()
+        let cache = ToneCore.SilenceCache(configuration: configuration)
+        let required = ToneFileCatalog.standard.filter { !$0.optional }.map(\.name)
+        let allowed = Set(ToneFileCatalog.standard.map(\.name))
+        return cache.validatedSummary(requiredNames: required, allowedNames: allowed)
     }
 
     static func clear() {

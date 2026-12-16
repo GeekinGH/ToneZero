@@ -1,3 +1,75 @@
+## v3.0.0-beta.64 (build 64)
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+This build stops the paired channel from launching a doomed session while the
+loopback tunnel is off, on Home, in the wizard and in pairing setup.
+
+- **Why actions spun for about 18 seconds.** With the paired channel selected
+  and LocalDevVPN disconnected, Home showed the amber "Loopback Tunnel Required"
+  banner but still left Check, Restore, Silence and Back up enabled. Tapping any
+  of them entered the native transport, which spends its ~18 s dial budget
+  across seven candidate hosts before reporting `tunnelDown`. The same applied
+  to the wizard's Apply silence and Check status buttons, to switching to the
+  paired channel in Settings, and to "Check connection" on the Pairing setup
+  page.
+- **Blocked up front, with the existing guidance.** Home dims and disables
+  Check, Silence, Restore and Back up while a paired route has no Wi-Fi or
+  tunnel. The operation façade resolves Wi-Fi and the tunnel on every call and
+  returns `tunnelDown` immediately, so an action started from a stale screen
+  (or a Shortcut while the tunnel is off) fails fast instead of waiting. The
+  wizard's "Connect the device" step now holds Continue until both rows are
+  green and shows which one is missing; its Apply silence and Check status
+  buttons follow the same rule. Settings refuses to switch to the paired
+  channel with `tunnelDown` right away instead of reading for 18 seconds first,
+  and Pairing setup disables "Check connection" until Wi-Fi and the tunnel are
+  connected, refreshing its rows when you come back from LocalDevVPN.
+- **No behaviour change on the direct channel.** Wi-Fi and the tunnel are
+  never consulted there; the direct route stays judged by its own probe.
+
+## v3.0.0-beta.63 (build 63)
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+This build fixes the quick-mode (locked-screen Shortcut) cache getting stuck
+unavailable after a silence-length change, and brings the quick-mode readiness
+line back to Home.
+
+- **Why Shortcuts kept failing with "cache unavailable".** `AppSilenceCache`
+  captured `SilenceCache.configuration` once at launch, including the selected
+  silence mode. Switching the length later in Settings (for example bundled →
+  original) regenerated the cached bytes while the manifest was still stamped
+  with the old mode. A locked-screen Shortcut in that session could still
+  write, but after the next launch the live mode and the manifest disagreed,
+  so `isReady()` refused every time (`applyCached=cacheUnavailable`) until the
+  cache was deleted and rebuilt. The configuration is now resolved on every
+  cache access, and `FollowSilenceSettings` treats a mode-only mismatch
+  (`silenceSettingChanged`) as a local rebuild from the stored originals
+  (bundled mode rebuilds from the app's bundled assets). A missing cache is
+  left for the first full run, and system/language/generator/file problems
+  are left for the next device read instead of being regenerated from an old
+  backup. Failed rebuilds clear the stale cache; a failed cache write after a
+  successful device write is logged as `cacheSaveFailed`.
+- **Diagnostics now name the reason.** `applyCachedSilence` logs
+  `cacheUnavailable:<cause>` (for example `silenceSettingChanged`,
+  `systemUpdated`, `damaged:<file>`), and the launch line prints
+  `selected=<live mode>, key=<manifest verdict>`, so a future exported log
+  shows immediately whether the manifest mode differed from Settings.
+- **Home shows quick mode readiness again.** The 3.0 status console had
+  dropped 2.x's locked-screen line. Home now shows an amber
+  "Locked-screen silence not ready · tap Silence once with the screen
+  unlocked" (or the specific reason / no-backup case) whenever quick mode
+  cannot write, and a quiet "Locked-screen silence ready · cached …" line when
+  it can. The Home and Settings summaries validate the cached bytes, not just
+  the manifest, so they cannot show ready while the quick path would refuse;
+  returning to the app re-reads the cache after external deletion.
+- **Small consistency fixes.** A successful quick write now records the
+  applied mode in the cache port, optional tones missing from the cache no
+  longer fail the whole quick write, and a quick write accepts a cache that
+  only has the required tones when the optional tone is not on the device.
+
 ## v3.0.0
 
 Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
@@ -15,9 +87,9 @@ status console. It collects everything from beta.52 through beta.62.
   fails or the paired route is chosen on purpose. The direct channel has **no
   iOS version gate** — only the probe decides. The paired channel keeps its
   iOS/iPadOS 18.1 – 27.2 beta 2 window (27.2 beta 3 and later have AirTraffic
-  closed). Certificate, Bundle ID (`com.tonezero.app`), direct-carrier
-  discovery and named failure codes with localized next steps are covered by
-  the beta.52–53 notes below.
+  closed). The app also checks the certificate and Bundle ID
+  (`com.tonezero.app`), discovers the direct carrier and reports named
+  failure codes, each with localized next steps.
 - **A wizard that follows the route.** Welcome → silence length → test the
   direct channel → (paired only) Wi-Fi and loopback tunnel → pairing → apply
   silence → done. The direct route is five steps and never shows "Connect the
@@ -461,5 +533,3 @@ generated silence files from carrying a 32 KB pad of empty container space.
 Upgrading from a beta build that had the slider keeps the phone's behaviour:
 "use bundled" becomes Bundled minimum, a shortened custom value becomes
 Generated minimum, and a value at the top becomes Original length.
-
-<!-- build-info -->

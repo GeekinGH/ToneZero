@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 struct PairingView: View {
     @StateObject private var pairing = PairingController.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var wifiUp = false
     @State private var tunnelUp = false
@@ -53,6 +54,11 @@ struct PairingView: View {
                 }
             }
             .onAppear { refresh() }
+            .onChange(of: scenePhase) { _, phase in
+                // Coming back from LocalDevVPN must flip the tunnel rows and
+                // re-enable Check connection without leaving the sheet.
+                if phase == .active { refresh() }
+            }
             .onDisappear {
                 // Leaving the page ends the pairing host: no Bonjour
                 // broadcast and no keep-alive audio should outlive the sheet.
@@ -218,7 +224,7 @@ struct PairingView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(ToneDesign.amber)
                 .controlSize(.large)
-                .disabled(checking)
+                .disabled(checking || !wifiUp || !tunnelUp)
             }
         }
     }
@@ -256,6 +262,18 @@ struct PairingView: View {
 
     private func checkConnection() {
         guard !checking else { return }
+        // A tunnel-off check used to sit in the native dial for ~18 s. Name
+        // the missing piece immediately instead, and let the button stay
+        // disabled until the rows turn green.
+        refresh()
+        guard wifiUp else {
+            connectionError = String(localized: "ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again.")
+            return
+        }
+        guard tunnelUp else {
+            connectionError = String(localized: "Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero.")
+            return
+        }
         checking = true
         connectionError = nil
         connected = false

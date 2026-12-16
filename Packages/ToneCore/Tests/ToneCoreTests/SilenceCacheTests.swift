@@ -118,6 +118,46 @@ final class SilenceCacheTests: XCTestCase {
         XCTAssertEqual(reason, "systemUpdated")
     }
 
+    func testValidatedSummaryReportsDamagedFile() throws {
+        let dir = tempDir("validated-damaged")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cache = SilenceCache(configuration: config(dir: dir))
+        try cache.save(tones: [(
+            name: "StartDisclosure.caf",
+            silence: Data([1, 2, 3]),
+            sourceHash: nil,
+            originalSeconds: 1.46
+        )])
+        try Data([9, 9, 9]).write(to: dir.appendingPathComponent("StartDisclosure.caf"))
+
+        let summary = cache.validatedSummary(
+            requiredNames: ["StartDisclosure.caf"],
+            allowedNames: ["StartDisclosure.caf"]
+        )
+        guard case .stale(let reason) = summary else {
+            return XCTFail("expected stale, got \(summary)")
+        }
+        XCTAssertEqual(reason, "damaged:StartDisclosure.caf")
+    }
+
+    func testDescribeNamesSelectedModeAndMismatch() throws {
+        let dir = tempDir("describe")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let original = SilenceCache(configuration: config(dir: dir, mode: .original))
+        try original.save(tones: [(
+            name: "StartDisclosure.caf",
+            silence: Data([1, 2, 3]),
+            sourceHash: nil,
+            originalSeconds: 1.46
+        )])
+
+        let generated = SilenceCache(configuration: config(dir: dir, mode: .generated))
+        let line = generated.describe()
+        XCTAssertTrue(line.contains("mode=original"), line)
+        XCTAssertTrue(line.contains("selected=generated"), line)
+        XCTAssertTrue(line.contains("key=silenceSettingChanged"), line)
+    }
+
     func testMissingCacheReportsMissing() {
         let dir = tempDir("missing")
         defer { try? FileManager.default.removeItem(at: dir) }

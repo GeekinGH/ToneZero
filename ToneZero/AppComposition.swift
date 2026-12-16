@@ -34,6 +34,10 @@ final class AppComposition: ObservableObject {
     private let coordinator: ChannelCoordinator
     private let executor: SerialExecutor
     private let hotd0g: Hotd0gAdapter
+    /// Whether the paired route's local link is up (Wi-Fi + the loopback
+    /// tunnel). Injected so the operation guard and the channel switch both
+    /// read the live state; the direct route never consults it.
+    private let pairedTransportReady: @Sendable () -> Bool
     let accessProvider: RouteAccessProvider
 
     /// The one-time channel detection case. It runs a full hotd0g business
@@ -55,10 +59,11 @@ final class AppComposition: ObservableObject {
             settings: settingsReader,
             services: DomainSilenceService(bundled: Self.bundledData(for:)),
             backup: AppBackupStore(),
-            cache: AppSilenceCache(configuration: SilenceCache.configuration),
+            cache: AppSilenceCache(),
             status: AppStatusReporter(),
             serial: self.executor,
-            pairedChannelAvailable: { SystemCompatibility.airliftAvailable }
+            pairedChannelAvailable: { SystemCompatibility.airliftAvailable },
+            pairedTransportReady: self.pairedTransportReady
         )
     }()
 
@@ -81,7 +86,8 @@ final class AppComposition: ObservableObject {
     init(
         directory: URL? = nil,
         pairingPath: @escaping @Sendable () -> String? = { nil },
-        tunnelActive: @escaping @Sendable () -> Bool = { false }
+        tunnelActive: @escaping @Sendable () -> Bool = { false },
+        pairedTransportReady: @escaping @Sendable () -> Bool = { true }
     ) {
         let base = directory
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -106,6 +112,7 @@ final class AppComposition: ObservableObject {
             prepare: { NetworkStatus.syncTargetHostsToAirlift() }
         )
         self.hotd0g = hotd0g
+        self.pairedTransportReady = pairedTransportReady
         self.executor = executor
         self.coordinator = ChannelCoordinator(
             adapters: [.hotd0g: hotd0g, .airlift: airlift],
@@ -329,6 +336,17 @@ final class AppComposition: ObservableObject {
         if route == .airlift && !SystemCompatibility.airliftAvailable {
             return ChannelSelectionResult(
                 route: route, outcome: .probeFailed, failureCode: "pairedChannelClosed"
+            )
+        }
+        // Selecting the paired channel performs a real read to confirm it.
+        // With the tunnel down that read would spend the native dial budget
+        // (about 18 s) before failing; refuse immediately instead.
+        if route == .airlift && !pairedTransportReady() {
+            ToneZeroLog.shared.append(
+                "select: blocked tunnelDown (wifi=\(NetworkStatus.wifiActive), tunnel=down)"
+            )
+            return ChannelSelectionResult(
+                route: route, outcome: .probeFailed, failureCode: "tunnelDown"
             )
         }
         let result = await onSerial {

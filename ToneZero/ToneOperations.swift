@@ -28,6 +28,10 @@ final class ToneOperations {
     /// Whether the paired channel's OS window is still open. Only the paired
     /// route consults it; the direct route is never gated by version.
     private let pairedChannelAvailable: @Sendable () -> Bool
+    /// Whether the paired route's Wi-Fi + loopback tunnel are up. Without
+    /// them the native dial spends its ~18 s budget before reporting
+    /// `tunnelDown`, so every operation on that route fails fast instead.
+    private let pairedTransportReady: @Sendable () -> Bool
 
     init(
         accessProvider: RouteAccessProvider,
@@ -37,7 +41,8 @@ final class ToneOperations {
         cache: AppSilenceCache,
         status: AppStatusReporter,
         serial: SerialExecutor,
-        pairedChannelAvailable: @escaping @Sendable () -> Bool = { true }
+        pairedChannelAvailable: @escaping @Sendable () -> Bool = { true },
+        pairedTransportReady: @escaping @Sendable () -> Bool = { true }
     ) {
         self.accessProvider = accessProvider
         self.settings = settings
@@ -47,6 +52,7 @@ final class ToneOperations {
         self.status = status
         self.serial = serial
         self.pairedChannelAvailable = pairedChannelAvailable
+        self.pairedTransportReady = pairedTransportReady
     }
 
     /// Runs one device operation on the shared serial chain.
@@ -206,6 +212,7 @@ final class ToneOperations {
         let snap = snapshot
         guard snap.isUsable else { return nil }
         if snap.route == .airlift, !pairedChannelAvailable() { return nil }
+        if snap.route == .airlift, !pairedTransportReady() { return nil }
         return try? accessProvider.access(for: snap.route)
     }
 
@@ -216,6 +223,10 @@ final class ToneOperations {
         let snap = snapshot
         if !snap.isUsable { return "routeUnavailable" }
         if snap.route == .airlift, !pairedChannelAvailable() { return "pairedChannelClosed" }
+        if snap.route == .airlift, !pairedTransportReady() {
+            diagnostics.record(.init(operation: "route", detail: "blocked:tunnelDown"))
+            return "tunnelDown"
+        }
         return "routeUnavailable"
     }
 

@@ -112,7 +112,9 @@ struct HomeView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                model.refreshNetwork()
+                // Also re-reads the cache summary: the user can delete the
+                // cache folder in Files while ToneZero is in the background.
+                model.refresh()
             }
         }
         // Sheets keep the parent alive, so onAppear does not run again when
@@ -242,9 +244,33 @@ struct HomeView: View {
                         .fill(ToneDesign.line)
                         .frame(height: 1)
                     lockBlock
+                    Rectangle()
+                        .fill(ToneDesign.line)
+                        .frame(height: 1)
+                    quickModeBlock
                 }
             }
         }
+    }
+
+    /// Whether a locked-screen Shortcut can write right now. The 3.0 console
+    /// dropped the 2.x line, so deleting the cache (or switching length while
+    /// the cache could not follow) left Home with no warning until the
+    /// Shortcut failed. Amber whenever quick mode is not ready.
+    private var quickModeBlock: some View {
+        let ready = model.quickModeReady
+        return HStack(alignment: .top, spacing: 8) {
+            Image(systemName: ready ? "bolt.badge.clock.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 16, alignment: .center)
+                .padding(.top, 1)
+            Text(verbatim: model.quickModeSummary)
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(ready ? ToneDesign.inkSecondary : ToneDesign.amber)
+        .accessibilityElement(children: .combine)
     }
 
     private func statusEyebrow(_ state: ToneZeroDisplayState) -> some View {
@@ -652,19 +678,23 @@ struct HomeView: View {
         return "Silence recording tone"
     }
 
+    // The paired route cannot reach the device without Wi-Fi and the
+    // loopback tunnel; the amber banner names what is missing. Leaving these
+    // enabled made Check / Restore / Silence spin for the whole ~18 s native
+    // dial budget before failing with the same message.
     private var canCheck: Bool {
         let present = model.homePresentation
-        return present.canCheck && !model.isBusy
+        return present.canCheck && !model.isBusy && model.pairedTransportReady
     }
 
     private var canSilence: Bool {
         let present = model.homePresentation
-        return present.canSilence && !model.isBusy
+        return present.canSilence && !model.isBusy && model.pairedTransportReady
     }
 
     private var canRestore: Bool {
         let present = model.homePresentation
-        return present.canRestore && !model.isBusy
+        return present.canRestore && !model.isBusy && model.pairedTransportReady
     }
 
     // MARK: - Journal & notes

@@ -43,7 +43,12 @@ struct ToneZeroApp: App {
         // probe happens here — the wizard owns the one-time channel detection.
         AppComposition.shared = AppComposition(
             pairingPath: { PairingController.pairingFilePath() },
-            tunnelActive: { NetworkStatus.loopbackTunnelActive }
+            tunnelActive: { NetworkStatus.loopbackTunnelActive },
+            // The paired route is only usable while Wi-Fi and the loopback
+            // tunnel are both up; the direct route never reads this.
+            pairedTransportReady: {
+                NetworkStatus.wifiActive && NetworkStatus.loopbackTunnelActive
+            }
         )
     }
 

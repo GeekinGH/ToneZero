@@ -60,33 +60,54 @@ final class AppBackupStore: BackupStoring, @unchecked Sendable {
 /// Wraps the domain `SilenceCache` against the app's existing cache directory.
 /// The manifest format is identical to 2.1.6's, so an upgrade reuses a valid
 /// cache rather than forcing a foreground run.
+///
+/// The configuration is resolved on every call instead of being captured at
+/// launch: the selected silence mode is part of the cache key, and a value
+/// frozen at construction time kept stamping the old mode into the manifest
+/// after the user switched modes in Settings. The next launch then saw a
+/// manifest whose mode disagreed with the saved setting and refused every
+/// locked-screen run with `cacheUnavailable` until the cache was deleted and
+/// rebuilt.
 final class AppSilenceCache: SilenceCacheStoring, @unchecked Sendable {
     // Qualify with the module: the app target also has a legacy `SilenceCache`
     // type, which would otherwise shadow the domain one here.
-    private let cache: ToneCore.SilenceCache
+    private let configurationProvider: @Sendable () -> SilenceCacheConfiguration
     private let requiredNames: [String]
     private let allowedNames: Set<String>
 
     init(
-        configuration: SilenceCacheConfiguration,
+        configurationProvider: @escaping @Sendable () -> SilenceCacheConfiguration = {
+            SilenceCache.configuration
+        },
         files: [ToneFile] = ToneFileCatalog.standard
     ) {
-        self.cache = ToneCore.SilenceCache(configuration: configuration)
+        self.configurationProvider = configurationProvider
         self.requiredNames = files.filter { !$0.optional }.map(\.name)
         self.allowedNames = Set(files.map(\.name))
     }
 
+    private var cache: ToneCore.SilenceCache {
+        ToneCore.SilenceCache(configuration: configurationProvider())
+    }
+
+    private func loadState() -> SilenceCacheState {
+        cache.load(requiredNames: requiredNames, allowedNames: allowedNames)
+    }
+
     func isReady() -> Bool {
-        if case .ready = cache.load(requiredNames: requiredNames, allowedNames: allowedNames) {
-            return true
-        }
+        if case .ready = loadState() { return true }
         return false
     }
 
+    func cacheStateCode() -> String {
+        switch loadState() {
+        case .ready: return "ready"
+        case .unusable(let failure): return failure.cause
+        }
+    }
+
     func snapshot() -> [String: Data] {
-        guard case .ready(let snap) = cache.load(
-            requiredNames: requiredNames, allowedNames: allowedNames
-        ) else { return [:] }
+        guard case .ready(let snap) = loadState() else { return [:] }
         return Dictionary(uniqueKeysWithValues: snap.tones.map { ($0.name, $0.data) })
     }
 

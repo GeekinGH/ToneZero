@@ -149,7 +149,7 @@ public enum SilenceCacheFailure: Equatable, Sendable {
     case incomplete(String)
     case damaged(String)
 
-    var cause: String {
+    public var cause: String {
         switch self {
         case .missing: return "notGenerated"
         case .environmentChanged(let detail): return detail
@@ -263,6 +263,23 @@ public struct SilenceCache: Sendable {
 
     // MARK: - Reading
 
+    /// Why a manifest cannot be used in this configuration, ignoring the
+    /// cached tone bytes themselves. Returns nil when format, generator,
+    /// system build, language and selected mode all agree.
+    private func manifestMismatch(_ manifest: SilenceCacheManifest) -> String? {
+        guard manifest.format == Self.formatVersion,
+              manifest.generatorVersion == Self.generatorVersion else {
+            return "generatorChanged"
+        }
+        if manifest.osBuild != environment.build { return "systemUpdated" }
+        if manifest.language != environment.language { return "languageChanged" }
+        guard let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:)),
+              recorded == configuration.mode else {
+            return "silenceSettingChanged"
+        }
+        return nil
+    }
+
     /// Loads and validates the cache. Pure hash and manifest checks; no device
     /// session, no XPC, no tunnel.
     public func load(requiredNames: [String], allowedNames: Set<String>) -> SilenceCacheState {
@@ -283,19 +300,8 @@ public struct SilenceCache: Sendable {
             return .unusable(.damaged(Self.manifestName))
         }
 
-        guard manifest.format == Self.formatVersion,
-              manifest.generatorVersion == Self.generatorVersion else {
-            return .unusable(.environmentChanged("generatorChanged"))
-        }
-        if manifest.osBuild != environment.build {
-            return .unusable(.environmentChanged("systemUpdated"))
-        }
-        if manifest.language != environment.language {
-            return .unusable(.environmentChanged("languageChanged"))
-        }
-        guard let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:)),
-              recorded == configuration.mode else {
-            return .unusable(.environmentChanged("silenceSettingChanged"))
+        if let mismatch = manifestMismatch(manifest) {
+            return .unusable(.environmentChanged(mismatch))
         }
 
         var byName: [String: SilenceCacheEntry] = [:]
@@ -347,39 +353,50 @@ public struct SilenceCache: Sendable {
         guard let manifest = try? decoder.decode(SilenceCacheManifest.self, from: data) else {
             return .stale("unreadable")
         }
-        guard manifest.format == Self.formatVersion,
-              manifest.generatorVersion == Self.generatorVersion else {
-            return .stale("generatorChanged")
-        }
-        if manifest.osBuild != environment.build {
-            return .stale("systemUpdated")
-        }
-        if manifest.language != environment.language {
-            return .stale("languageChanged")
-        }
-        guard let recorded = manifest.mode.flatMap(SilenceMode.init(rawValue:)),
-              recorded == configuration.mode else {
-            return .stale("silenceSettingChanged")
+        if let mismatch = manifestMismatch(manifest) {
+            return .stale(mismatch)
         }
         return .ready(files: manifest.entries.count, createdAt: manifest.createdAt)
     }
 
-    /// One log line with the cache's age and key.
+    /// Display summary that also checks the cached files, so a display state
+    /// cannot claim "ready" when the quick path (`load`) would refuse.
+    public func validatedSummary(
+        requiredNames: [String],
+        allowedNames: Set<String>
+    ) -> SilenceCacheSummary {
+        switch load(requiredNames: requiredNames, allowedNames: allowedNames) {
+        case .ready(let snapshot):
+            return .ready(files: snapshot.tones.count, createdAt: snapshot.createdAt)
+        case .unusable(.missing):
+            return .missing
+        case .unusable(let failure):
+            return .stale(failure.cause)
+        }
+    }
+
+    /// One log line with the cache's age, key and whether it currently passes
+    /// the manifest checks for the selected setting. `selected=` is the live
+    /// mode; when it differs from `mode=` a quick run will refuse with
+    /// `silenceSettingChanged`, which used to be impossible to tell apart from
+    /// a missing or damaged cache in the exported log.
     public func describe() -> String {
+        let selected = configuration.mode.rawValue
         let manifestURL = directory.appendingPathComponent(Self.manifestName)
         guard let data = try? Data(contentsOf: manifestURL) else {
-            return "silence cache: none"
+            return "silence cache: none, selected=\(selected)"
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let manifest = try? decoder.decode(SilenceCacheManifest.self, from: data) else {
-            return "silence cache: unreadable"
+            return "silence cache: unreadable, selected=\(selected)"
         }
         let age = Int(Date().timeIntervalSince(manifest.createdAt) / 60)
         let length = manifest.silenceSeconds.map { String(format: "%.2f", $0) } ?? "default"
         let mode = manifest.mode ?? "slider-era"
+        let key = manifestMismatch(manifest) ?? "ok"
         return "silence cache: \(manifest.entries.count) tones, \(age) min old, "
             + "os=\(manifest.osBuild), lang=\(manifest.language), gen=\(manifest.generatorVersion), "
-            + "mode=\(mode), length=\(length)s"
+            + "mode=\(mode), length=\(length)s, selected=\(selected), key=\(key)"
     }
 }

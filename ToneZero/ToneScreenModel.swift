@@ -107,6 +107,36 @@ final class ToneScreenModel: ObservableObject {
     var route: AccessRoute { composition.snapshot.route }
     var accessSnapshot: AccessSnapshot { composition.snapshot }
     var supportsLocking: Bool { composition.supportsLocking }
+
+    /// The paired route needs Wi-Fi and the loopback tunnel before it can
+    /// reach the device. A direct route never needs either, so this is only
+    /// true for a remembered paired route whose network state is blocked
+    /// (the same state that shows the amber Home banner).
+    var pairedTransportBlocked: Bool {
+        route == .airlift && network.blocksOperations
+    }
+
+    /// False while a paired route is missing Wi-Fi or the loopback tunnel.
+    /// Home and the wizard disable their actions on this instead of letting
+    /// the native dial run its ~18 s timeout. The operation façade repeats
+    /// the check against the live interface state, so a stale view cannot
+    /// start a doomed session either.
+    var pairedTransportReady: Bool { !pairedTransportBlocked }
+
+    /// The sentence explaining what is missing, shared with the Home banner.
+    var pairedTransportMessage: String? {
+        guard pairedTransportBlocked else { return nil }
+        switch network {
+        case .noWiFi:
+            return String(localized: "ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again.")
+        case .noTunnel:
+            return String(localized: "Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero.")
+        case .tunnelUnreachable:
+            return String(localized: "The tunnel appears connected but ToneZero cannot reach the device through it. Disconnect and reconnect LocalDevVPN, or restart the iPhone, then try again. This is not a pairing problem.")
+        case .unknown:
+            return nil
+        }
+    }
     /// "ready", a failure code, or nil when the direct channel has not been
     /// tested since the last route reset.
     var lastDirectProbeCode: String? { composition.lastDirectProbeCode }
@@ -412,6 +442,18 @@ final class ToneScreenModel: ObservableObject {
         _ operation: @escaping @MainActor () async -> UseCaseResult
     ) async -> UseCaseResult {
         guard !isBusy else { return .failed("busy") }
+        // Refresh the interface state first: the tunnel can be disconnected
+        // while ToneZero stays in the foreground, and a stale "unknown" must
+        // not let a paired action start a session that cannot connect.
+        updateNetwork()
+        guard pairedTransportReady else {
+            let message = pairedTransportMessage
+                ?? ToneChannelFailure.message(for: "tunnelDown")
+                ?? String(localized: "The operation could not be completed.")
+            ToneZeroLog.shared.append("guard: paired transport blocked (\(network))")
+            showNotice(ToneNotice(kind: .failure, message: message))
+            return .failed("tunnelDown")
+        }
         let started = ContinuousClock.now
         isBusy = true
         busyMessage = message
@@ -601,6 +643,66 @@ final class ToneScreenModel: ObservableObject {
     }
 }
 
+
+extension ToneScreenModel {
+    /// True only when the quick path can actually write: the validated cache
+    /// is ready and an original backup exists. `ApplyCachedSilence` refuses
+    /// without either, so a green light must require both.
+    var quickModeReady: Bool { cacheSummary.isReady && backupReady }
+
+    /// One line describing whether a locked-screen Shortcut can silence right
+    /// now. Shared by Home and Settings so both screens always agree.
+    var quickModeSummary: String {
+        if cacheSummary.isReady && !backupReady {
+            return String(localized: "Locked-screen silence not ready · no usable original backup")
+        }
+        switch cacheSummary {
+        case .ready(let files, let createdAt):
+            return String(
+                format: String(localized: "Locked-screen silence ready · cached %1$@ · files: %2$d"),
+                ToneZeroStamp.short(createdAt), files
+            )
+        case .missing:
+            return String(localized: "Locked-screen silence not ready · tap Silence once with the screen unlocked")
+        case .stale(let reason):
+            return String(
+                format: String(localized: "Locked-screen silence not ready · %@"),
+                Self.cacheStaleReasonText(reason)
+            )
+        }
+    }
+
+    /// Translates the cache's stable reason codes (including per-file causes
+    /// from the validated summary) into the localized sentence fragment.
+    static func cacheStaleReasonText(_ reason: String) -> String {
+        if reason.hasPrefix("missing:") {
+            return String(
+                format: String(localized: "missing %@"),
+                String(reason.dropFirst("missing:".count))
+            )
+        }
+        if reason.hasPrefix("damaged:") {
+            return String(
+                format: String(localized: "damaged: %@"),
+                String(reason.dropFirst("damaged:".count))
+            )
+        }
+        switch reason {
+        case "unreadable":
+            return String(localized: "unreadable")
+        case "generatorChanged":
+            return String(localized: "the app's silence generator changed")
+        case "systemUpdated":
+            return String(localized: "the system was updated")
+        case "languageChanged":
+            return String(localized: "the system language changed")
+        case "silenceSettingChanged":
+            return String(localized: "the silence setting changed")
+        default:
+            return reason
+        }
+    }
+}
 
 /// One localized explanation per direct-channel probe failure code. The wizard,
 /// the manual channel switch and the home banner all read from here so a

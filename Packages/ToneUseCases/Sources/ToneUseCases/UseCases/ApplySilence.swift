@@ -224,8 +224,16 @@ public struct ApplySilence: Sendable {
             // adapter; the application case owns only the write decision.
             return (file.name, data, nil)
         }
-        try? cache.save(tones: entries)
-        cache.setAppliedMode(settings.mode)
+        do {
+            try cache.save(tones: entries)
+            cache.setAppliedMode(settings.mode)
+        } catch {
+            // The write landed on the device but the quick copy could not be
+            // saved: drop whatever old copy is there and say so in the log, so
+            // a later quick run never writes bytes for a different mode.
+            cache.clear()
+            diagnostics.record(.init(operation: "apply", detail: "cacheSaveFailed"))
+        }
         if report.accessKind == .airlift {
             diagnostics.record(.init(operation: "apply", detail: "airliftWriteVerified"))
         }

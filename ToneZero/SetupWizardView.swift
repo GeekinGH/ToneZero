@@ -249,6 +249,13 @@ struct SetupWizardView: View {
                                   valueIsGood: model.tunnelUp)
                 }
             }
+            if let message = environmentBlockedMessage {
+                ToneHint(
+                    symbol: "exclamationmark.triangle.fill",
+                    message: message,
+                    tint: ToneDesign.amber
+                )
+            }
             ToneHint(
                 symbol: "info.circle",
                 message: String(localized: "This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it."),
@@ -256,6 +263,19 @@ struct SetupWizardView: View {
             )
         }
         .onAppear { model.refreshNetwork() }
+    }
+
+    /// Shown under the status card while Continue is held back. The paired
+    /// channel cannot read or write without both, and pressing Continue
+    /// would only lead to a silence step that cannot finish.
+    private var environmentBlockedMessage: String? {
+        if !model.wifiUp {
+            return String(localized: "ToneZero reaches the system tone files through the LocalDevVPN tunnel, and that tunnel does not work over cellular. Connect to Wi-Fi and try again.")
+        }
+        if !model.tunnelUp {
+            return String(localized: "Wi-Fi is connected, but the loopback tunnel is not. Open LocalDevVPN, tap Connect, then return to ToneZero.")
+        }
+        return nil
     }
 
     // MARK: - Detection
@@ -471,7 +491,14 @@ struct SetupWizardView: View {
                 symbol: "speaker.slash.fill",
                 action: { runSilence() }
             )
-            .disabled(model.isBusy)
+            .disabled(model.isBusy || !model.pairedTransportReady)
+            if let message = model.pairedTransportMessage {
+                ToneHint(
+                    symbol: "exclamationmark.triangle.fill",
+                    message: message,
+                    tint: ToneDesign.amber
+                )
+            }
             if let silenceMessage {
                 ToneHint(
                     symbol: silenceFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill",
@@ -557,7 +584,14 @@ struct SetupWizardView: View {
                         }
                     }
                 )
-                .disabled(model.isBusy)
+                .disabled(model.isBusy || !model.pairedTransportReady)
+                if let message = model.pairedTransportMessage {
+                    ToneHint(
+                        symbol: "exclamationmark.triangle.fill",
+                        message: message,
+                        tint: ToneDesign.amber
+                    )
+                }
                 if let message = checkMessage {
                     ToneHint(
                         symbol: "checkmark.seal.fill",
@@ -627,6 +661,10 @@ struct SetupWizardView: View {
         switch step {
         case .detection:
             return detectionResult == nil
+        case .environment:
+            // The paired route cannot proceed without Wi-Fi and the tunnel;
+            // the status card and hint above say which one is missing.
+            return !model.wifiUp || !model.tunnelUp
         case .pairing:
             return model.route != .airlift
         case .silence:
@@ -718,6 +756,7 @@ struct SetupWizardView: View {
                 }
             }
         case .environment:
+            guard model.wifiUp, model.tunnelUp else { return }
             if pendingAdoptAfterEnvironment {
                 pendingAdoptAfterEnvironment = false
                 adoptExistingPairing()

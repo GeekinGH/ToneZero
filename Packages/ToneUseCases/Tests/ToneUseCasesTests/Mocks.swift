@@ -166,8 +166,11 @@ final class CacheMock: SilenceCacheStoring, @unchecked Sendable {
     private(set) var savedTones: [(String, Data, String?)] = []
     private(set) var clearCount = 0
     var appliedMode: SilenceMode? = nil
+    /// Forces the code returned by `cacheStateCode()`; nil derives from `ready`.
+    var stateCodeOverride: String? = nil
 
     func isReady() -> Bool { ready }
+    func cacheStateCode() -> String { stateCodeOverride ?? (ready ? "ready" : "unknown") }
     func snapshot() -> [String: Data] { tones }
     func save(tones: [(name: String, data: Data, sourceHash: String?)]) throws {
         saveCount += 1

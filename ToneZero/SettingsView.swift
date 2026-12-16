@@ -575,7 +575,7 @@ struct SettingsView: View {
                     tint: cacheStateColor,
                     size: 30
                 )
-                Text(verbatim: cacheStateText)
+                Text(verbatim: model.quickModeSummary)
                     .font(.footnote)
                     .foregroundStyle(cacheStateColor)
                     .fixedSize(horizontal: false, vertical: true)
@@ -601,46 +601,6 @@ struct SettingsView: View {
                 symbol: "info.circle",
                 message: String(localized: "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes.")
             )
-        }
-    }
-
-    private var cacheStateText: String {
-        if model.cacheSummary.isReady && !model.backupReady {
-            return String(localized: "Locked-screen silence not ready · no usable original backup")
-        }
-        switch model.cacheSummary {
-        case .ready(let files, let createdAt):
-            return String(
-                format: String(localized: "Locked-screen silence ready · cached %1$@ · files: %2$d"),
-                ToneZeroStamp.short(createdAt),
-                files
-            )
-        case .missing:
-            return String(localized: "Locked-screen silence not ready · tap Silence once with the screen unlocked")
-        case .stale(let reason):
-            return String(
-                format: String(localized: "Locked-screen silence not ready · %@"),
-                staleReasonText(reason)
-            )
-        }
-    }
-
-    /// The domain cache reports stable reason codes; translate them here so
-    /// the screen keeps the localized sentences instead of raw codes.
-    private func staleReasonText(_ reason: String) -> String {
-        switch reason {
-        case "unreadable":
-            return String(localized: "unreadable")
-        case "generatorChanged":
-            return String(localized: "the app's silence generator changed")
-        case "systemUpdated":
-            return String(localized: "the system was updated")
-        case "languageChanged":
-            return String(localized: "the system language changed")
-        case "silenceSettingChanged":
-            return String(localized: "the silence setting changed")
-        default:
-            return reason
         }
     }
 

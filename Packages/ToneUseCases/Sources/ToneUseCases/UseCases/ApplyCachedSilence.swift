@@ -38,7 +38,11 @@ public struct ApplyCachedSilence: Sendable {
             return .failed("noBackup")
         }
         guard cache.isReady() else {
-            diagnostics.record(.init(operation: "applyCached", detail: "cacheUnavailable"))
+            // Record why: a mode mismatch, a system/language change and damaged
+            // files all used to look like one bare "cacheUnavailable".
+            diagnostics.record(
+                .init(operation: "applyCached", detail: "cacheUnavailable:\(cache.cacheStateCode())")
+            )
             return .failed("cacheUnavailable")
         }
 
@@ -52,16 +56,24 @@ public struct ApplyCachedSilence: Sendable {
                 backupBeforeOverwrite: false
             )
         }
-        guard writes.count == files.count else {
-            diagnostics.record(.init(operation: "applyCached", detail: "cacheIncomplete"))
+        // Optional tones ("StartDisclosure.caf" is not shipped on every iOS
+        // release) are not required in the cache: a slot the device does not
+        // have must not fail the whole quick write.
+        let writtenNames = Set(writes.map(\.name))
+        let missingRequired = files.filter { !$0.optional && !writtenNames.contains($0.name) }
+        guard missingRequired.isEmpty else {
+            diagnostics.record(
+                .init(operation: "applyCached", detail: "cacheIncomplete:\(missingRequired.map(\.name).joined(separator: ","))")
+            )
             return .failed("cacheIncomplete")
         }
 
+        let config = settings.current()
         do {
             _ = try await LockAwareWrite().run(
                 writes,
                 purpose: .apply,
-                settings: settings.current(),
+                settings: config,
                 access: access,
                 verify: { true }   // The write return code is the source of truth.
             )
@@ -72,6 +84,9 @@ public struct ApplyCachedSilence: Sendable {
         }
 
         await status.noteApplied(readBack: false)
+        // The cached bytes belong to this mode; record it so a later full run
+        // does not think the device still sits at the previous length.
+        cache.setAppliedMode(config.mode)
         return .performed("silencedQuick", affected: writes.map(\.name))
     }
 }

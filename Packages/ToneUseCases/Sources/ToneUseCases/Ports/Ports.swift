@@ -191,6 +191,13 @@ public protocol SilenceCacheStoring: Sendable {
     func save(tones: [(name: String, data: Data, sourceHash: String?)]) throws
     func clear()
 
+    /// The domain validator's verdict as a stable machine code: "ready", or a
+    /// `SilenceCacheFailure.cause` such as "notGenerated", "silenceSettingChanged",
+    /// "systemUpdated", "languageChanged", "generatorChanged", "missing:<name>"
+    /// or "damaged:<name>". Diagnostics record this so an exported log says why
+    /// the quick path refused instead of only that it refused.
+    func cacheStateCode() -> String
+
     /// The silence mode last written to the device by a successful apply, kept
     /// independent of the bytes in this cache. `FollowSilenceSettings` rebuilds
     /// the cache when the user switches mode, but that does NOT change the
@@ -199,6 +206,12 @@ public protocol SilenceCacheStoring: Sendable {
     /// byte comparison against the device cannot infer the mode reliably.
     func recordedAppliedMode() -> SilenceMode?
     func setAppliedMode(_ mode: SilenceMode)
+}
+
+public extension SilenceCacheStoring {
+    func cacheStateCode() -> String {
+        isReady() ? "ready" : "unknown"
+    }
 }
 
 /// Application-side status bookkeeping (survives a restart).
