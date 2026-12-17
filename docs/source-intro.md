@@ -11,7 +11,7 @@ https://raw.githubusercontent.com/GeekinGH/ToneZero/main/altstore-source.json
 
 ## What it is
 
-ToneZero silences the spoken notice iOS plays when an iPhone/iPad call recording starts and stops — "This call will be recorded" / 「此通话将被录音」 — so the other party no longer hears it. Silence is generated from this device's own recording tones, so call recording keeps working. The IPA is unsigned: your sideloading tool signs it with your own certificate.
+ToneZero silences the spoken notice iOS plays when an iPhone/iPad call recording starts and stops ("This call will be recorded"), so the other party no longer hears it. Silence is generated from this device's own recording tones, so call recording keeps working. The IPA is unsigned: your sideloading tool signs it with your own certificate.
 
 ## What 3.0 brings
 
@@ -92,7 +92,7 @@ https://raw.githubusercontent.com/GeekinGH/ToneZero/main/altstore-source.json
 
 ## 一句话
 
-ToneZero 把 iPhone/iPad 通话录音开始与结束时 iOS 播放的人声告知（「此通话将被录音」/ "This call will be recorded"）换成静音，对方就听不到这句告知了。静音按这台设备自己的原件生成，所以通话录音不受影响。IPA 未签名，由你的侧载工具用你自己的证书签名。
+ToneZero 把 iPhone/iPad 通话录音开始与结束时 iOS 播放的人声告知「此通话将被录音」换成静音，对方就听不到这句告知了。静音按这台设备自己的原件生成，所以通话录音不受影响。IPA 未签名，由你的侧载工具用你自己的证书签名。
 
 ## 3.0 有什么
 
