@@ -21,6 +21,7 @@ struct SettingsView: View {
     @State private var showingBackup = false
     @State private var showingOnboarding = false
     @State private var showingLog = false
+    @State private var showingJournal = false
     @State private var showingAbout = false
     @State private var browsingFolder: FileBrowserView.Folder?
     @State private var activeAlert: SettingsAlert?
@@ -43,6 +44,7 @@ struct SettingsView: View {
                     backupSection
                     quickModeSection
                     logSection
+                    journalSection
                     systemSection
                     aboutSection
                 }
@@ -65,6 +67,7 @@ struct SettingsView: View {
             .sheet(isPresented: $showingBackup) { BackupView() }
             .sheet(isPresented: $showingOnboarding) { SetupWizardView() }
             .sheet(isPresented: $showingLog) { LogView() }
+            .sheet(isPresented: $showingJournal) { JournalView() }
             .sheet(isPresented: $showingAbout) { AboutView() }
             .sheet(item: $browsingFolder) { folder in
                 FileBrowserView(folder: folder)
@@ -108,11 +111,6 @@ struct SettingsView: View {
                 presenting: activeAlert
             ) { alert in
                 switch alert {
-                case .forgetCache:
-                    Button("Forget", role: .destructive) {
-                        model.forgetSilenceCache()
-                    }
-                    Button("Cancel", role: .cancel) {}
                 case .lockWarning:
                     Button("Cancel", role: .cancel) {}
                     Button("Enable locking") {
@@ -129,8 +127,6 @@ struct SettingsView: View {
                 }
             } message: { alert in
                 switch alert {
-                case .forgetCache:
-                    Text("A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device.")
                 case .lockWarning:
                     Text("Locking the tone files protects the silence from being reverted, but it also stops iOS rebuilding them. Before you uninstall or remove ToneZero, return here and unlock.")
                 case .unlocked:
@@ -146,7 +142,6 @@ struct SettingsView: View {
 
     private var alertTitle: LocalizedStringKey {
         switch activeAlert {
-        case .forgetCache: return "Forget the cached silence?"
         case .lockWarning: return "Unlock before uninstalling"
         case .unlocked: return "Files unlocked"
         case .switchChannel: return "Switch channel?"
@@ -552,15 +547,15 @@ struct SettingsView: View {
 
     private var backupSection: some View {
         panel(title: "Original Tone Backup", symbol: "externaldrive.fill") {
-            ToneNavRow(title: "Original Tone Backup", symbol: "externaldrive") {
+            ToneNavRow(title: "Play tones", symbol: "headphones") {
                 showingBackup = true
             }
-            ToneNavRow(title: "Browse backup folder", symbol: "folder") {
+            ToneNavRow(title: "Manage backup files", symbol: "folder") {
                 browsingFolder = .backup
             }
             ToneHint(
                 symbol: "info.circle",
-                message: String(localized: "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP.")
+                message: String(localized: "Play a copy of each original and read the tones installed on the device now. Export, import, delete and re-back up live under Manage backup files.")
             )
         }
     }
@@ -581,25 +576,12 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 5)
             }
-            ToneNavRow(title: "Browse silence cache folder", symbol: "folder.badge.gearshape") {
+            ToneNavRow(title: "Manage silence cache", symbol: "folder.badge.gearshape") {
                 browsingFolder = .cache
             }
-            ToneDivider()
-            Button(role: .destructive) {
-                activeAlert = .forgetCache
-            } label: {
-                ToneRowLabel(
-                    title: "Forget cached silence",
-                    symbol: "trash.fill",
-                    tint: ToneDesign.danger,
-                    showsChevron: false
-                )
-            }
-            .buttonStyle(TonePressStyle())
-            .disabled(model.cacheSummary == .missing)
             ToneHint(
                 symbol: "info.circle",
-                message: String(localized: "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes.")
+                message: String(localized: "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Export, clear and delete live under Manage silence cache; a silence run rebuilds what it needs.")
             )
         }
     }
@@ -654,6 +636,20 @@ struct SettingsView: View {
                     tint: ToneDesign.signal
                 )
             }
+        }
+    }
+
+    // MARK: - Change log
+
+    private var journalSection: some View {
+        panel(title: "Change log", symbol: "clock.arrow.circlepath") {
+            ToneNavRow(title: "Change log", symbol: "clock.arrow.circlepath") {
+                showingJournal = true
+            }
+            ToneHint(
+                symbol: "info.circle",
+                message: String(localized: "What ToneZero last recorded about this device. Reading it never touches the device.")
+            )
         }
     }
 
@@ -768,14 +764,12 @@ struct SettingsView: View {
 /// One alert slot for the whole screen. Each case carries everything its
 /// buttons and message need, so no two alerts can be asked to present at once.
 private enum SettingsAlert: Identifiable {
-    case forgetCache
     case lockWarning
     case unlocked
     case switchChannel(AccessRoute)
 
     var id: String {
         switch self {
-        case .forgetCache: return "forgetCache"
         case .lockWarning: return "lockWarning"
         case .unlocked: return "unlocked"
         case .switchChannel(let route): return "switch-\(route)"

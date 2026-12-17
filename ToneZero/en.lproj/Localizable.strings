@@ -362,7 +362,6 @@
 "The next run reads the tones again and rebuilds the cache. Until then a locked-screen run has nothing to write and will refuse." = "The next run reads the tones again and rebuilds the cache. Until then a locked-screen run has nothing to write and will refuse.";
 "Quick mode" = "Quick mode";
 "Ready · %1$d files · cached %2$@" = "Ready · %1$d files · cached %2$@";
-"Forget cached silence" = "Forget cached silence";
 "Open the backup folder directly inside ToneZero, without a third-party file tool." = "Open the backup folder directly inside ToneZero, without a third-party file tool.";
 "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals." = "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals.";
 "Local test build (%@) — not a published release. Behaviour may still change before it ships." = "Local test build (%@) — not a published release. Behaviour may still change before it ships.";
@@ -388,8 +387,6 @@
 "Airlift" = "Airlift";
 "Silence customisation · experimental" = "Silence customisation · experimental";
 "Original length" = "Original length";
-"Forget the cached silence?" = "Forget the cached silence?";
-"Forget" = "Forget";
 "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked.\n\nClearing cannot be undone, but the copy is rebuilt from the tones on the device.";
 "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again.";
 "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP.";
@@ -490,7 +487,6 @@
 "Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere.";
 "Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation. Changing the system language forces the original tones back." = "Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation.\n\nChanging the system language forces the original tones back.";
 "Tap the button to read the tones installed on the device now." = "Tap the button to read the tones installed on the device now.";
-"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes." = "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked.\n\nRebuilt on the device when the length or mode changes.";
 "The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular." = "The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular.";
 "The remembered channel does not support locking. This is a channel capability, not a setting." = "The remembered channel does not support locking. This is a channel capability, not a setting.";
 "This system version is not verified" = "This system version is not verified";
@@ -641,3 +637,54 @@
 
 /* build 60 — wizard: environment step only for the paired channel */
 "This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it." = "This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it.";
+
+/* build 66 — backup management, silence lock notice, change log in Settings */
+"Back up current originals" = "Back up current originals";
+"Backing up…" = "Backing up…";
+"Import backup ZIP" = "Import backup ZIP";
+"Delete all original backups" = "Delete all original backups";
+"Delete all original backups?" = "Delete all original backups?";
+"Delete all" = "Delete all";
+"Delete" = "Delete";
+"Saved before the first change. Re-back up after a language change or system upgrade captures the new originals. Export a ZIP to keep a copy; uninstalling deletes the folder, and importing that ZIP restores it." = "Saved before the first change. Re-back up after a language change or system upgrade captures the new originals. Export a ZIP to keep a copy; uninstalling deletes the folder, and importing that ZIP restores it.";
+"This removes the saved originals from this device. While the tones are silenced, you will not be able to restore or switch length until you import a backup, re-back up from audible tones, or change the system language once. Export a ZIP first if you want a copy." = "This removes the saved originals from this device. While the tones are silenced, you will not be able to restore or switch length until you import a backup, re-back up from audible tones, or change the system language once. Export a ZIP first if you want a copy.";
+"Deleted the original backups. Restore and length switching need them; import a ZIP, re-back up while the tones are audible, or change the system language once." = "Deleted the original backups. Restore and length switching need them; import a ZIP, re-back up while the tones are audible, or change the system language once.";
+"Deleted the backup. Restore and length switching need the originals; re-back up while the tones are audible, import a ZIP, or change the system language once." = "Deleted the backup. Restore and length switching need the originals; re-back up while the tones are audible, import a ZIP, or change the system language once.";
+"Saved the current originals as the new backup." = "Saved the current originals as the new backup.";
+"The tones on the device are already silent, so there is no original to back up. Change the system language once to regenerate them, then back up again." = "The tones on the device are already silent, so there is no original to back up. Change the system language once to regenerate them, then back up again.";
+"Nothing changed, so the backup was left as it is." = "Nothing changed, so the backup was left as it is.";
+"Restored %d original(s) from the backup. You can now restore or switch length." = "Restored %d original(s) from the backup. You can now restore or switch length.";
+"That ZIP could not be opened as a backup." = "That ZIP could not be opened as a backup.";
+"That ZIP has no original tones to restore." = "That ZIP has no original tones to restore.";
+"File locking is on. The files will be unlocked for the write and locked again afterwards, so your setting is kept." = "File locking is on. The files will be unlocked for the write and locked again afterwards, so your setting is kept.";
+"What ToneZero last recorded about this device. Reading it never touches the device." = "What ToneZero last recorded about this device. Reading it never touches the device.";
+
+/* build 66 — file management moved out of the listen view */
+"Play tones" = "Play tones";
+"Saved originals" = "Saved originals";
+"Tap a row to listen. To export, import, delete or refresh these files, use Manage backup files in Settings." = "Tap a row to listen. To export, import, delete or refresh these files, use Manage backup files in Settings.";
+"Manage backup files" = "Manage backup files";
+"Manage silence cache" = "Manage silence cache";
+"Play a copy of each original and read the tones installed on the device now. Export, import, delete and re-back up live under Manage backup files." = "Play a copy of each original and read the tones installed on the device now. Export, import, delete and re-back up live under Manage backup files.";
+"Reads the disclosure tones currently installed, so you can compare them with the saved originals." = "Reads the disclosure tones currently installed, so you can compare them with the saved originals.";
+"Actions" = "Actions";
+"Export as ZIP" = "Export as ZIP";
+"Tap a file to share it. Deleting is permanent on this device, so export a copy first if you may need it again." = "Tap a file to share it. Deleting is permanent on this device, so export a copy first if you may need it again.";
+"Re-back up captures the current originals after a language change or system upgrade. Export keeps a copy outside the app; importing that ZIP restores the originals. Uninstalling deletes this folder." = "Re-back up captures the current originals after a language change or system upgrade. Export keeps a copy outside the app; importing that ZIP restores the originals. Uninstalling deletes this folder.";
+"The cache holds the bytes that made this device silent. Export keeps a copy; deleting files here is safe because a silence run rebuilds what it needs." = "The cache holds the bytes that made this device silent. Export keeps a copy; deleting files here is safe because a silence run rebuilds what it needs.";
+"Delete this file?" = "Delete this file?";
+"Deleted %@." = "Deleted %@.";
+"Clear all cached silence" = "Clear all cached silence";
+"Clear all cached silence?" = "Clear all cached silence?";
+"Cleared the silence cache. It rebuilds the next time silence runs while the screen is unlocked." = "Cleared the silence cache. It rebuilds the next time silence runs while the screen is unlocked.";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Export, clear and delete live under Manage silence cache; a silence run rebuilds what it needs." = "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Export, clear and delete live under Manage silence cache; a silence run rebuilds what it needs.";
+"The cache holds the bytes that made this device silent. Export keeps a copy; clearing or deleting files here is safe because a silence run rebuilds what it needs." = "The cache holds the bytes that made this device silent. Export keeps a copy; clearing or deleting files here is safe because a silence run rebuilds what it needs.";
+"Rebuilding…" = "Rebuilding…";
+"Rebuild cache by silencing" = "Rebuild cache by silencing";
+"Import cache ZIP" = "Import cache ZIP";
+"Clear all" = "Clear all";
+"Rebuilding runs silence once and saves the resulting bytes here. Export keeps a copy; importing restores one from another install. A cache from a different device or iOS build is detected and refused, so it is safe to import. Uninstalling deletes this folder." = "Rebuilding runs silence once and saves the resulting bytes here. Export keeps a copy; importing restores one from another install. A cache from a different device or iOS build is detected and refused, so it is safe to import. Uninstalling deletes this folder.";
+"Silence ran and the cache was rebuilt." = "Silence ran and the cache was rebuilt.";
+"Restored %d file(s) from the silence cache. It is ready for locked-screen silence." = "Restored %d file(s) from the silence cache. It is ready for locked-screen silence.";
+"The imported cache is from a different device or iOS setting, so it will not be used until silence runs again." = "The imported cache is from a different device or iOS setting, so it will not be used until silence runs again.";
+"That ZIP is not a silence cache export." = "That ZIP is not a silence cache export.";

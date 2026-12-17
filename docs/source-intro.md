@@ -48,7 +48,7 @@ What it does **not** remove: the three "du… du… du…" countdown beeps, the 
 **LiveContainer**
 
 1. Add the source URL in LiveContainer and install ToneZero into a container.
-2. LiveContainer is a reduced environment: Siri phrases and Shortcuts actions are not visible to iOS there, there is no background automation, and the direct channel is not expected to pass its signature check (the guest runs under the host app's identity). Use the paired channel, or open ToneZero through `tonezero://silence` / `tonezero://check` / `tonezero://restore` links. For the full feature set, install with SideStore, AltStore or Feather.
+2. LiveContainer is a reduced environment: Siri phrases and Shortcuts actions are not visible to iOS there, and there is no background automation. The direct channel is decided by a real on-device probe, not by the signing identifier: the guest sees the host's identity and reports a bundle-id mismatch, but when the host's own signature is valid the connect and read succeed and the channel works (verified on device). Try the direct channel first. If it genuinely fails, use the paired channel, or open ToneZero through `tonezero://silence` / `tonezero://check` / `tonezero://restore` links. For the full feature set, install with SideStore, AltStore or Feather.
 
 **Manual**
 
@@ -129,7 +129,7 @@ ToneZero **不会**去除的声音：开头三声「嘟。。嘟。。嘟。。�
 **LiveContainer**
 
 1. 在 LiveContainer 里添加源地址，把 ToneZero 装进容器。
-2. LiveContainer 是缩水的环境：Siri 短语和快捷指令动作在那里不会向 iOS 注册，没有后台自动化，直写通道预计过不了签名校验（客人用的是宿主 App 的身份）。在容器里请走配对通道，或用 `tonezero://silence` / `tonezero://check` / `tonezero://restore` 链接打开 ToneZero。要完整功能，请用 SideStore、AltStore 或 Feather 安装。
+2. LiveContainer 是缩水的环境：Siri 短语和快捷指令动作在那里不会向 iOS 注册，也没有后台自动化。直写通道由真机实测决定，不看签名标识：客人看到的是宿主的身份、会报 Bundle ID 不一致，但只要宿主自己的签名有效，连接和读取就能成功，通道照样可用（真机已验证）。先试直写通道；真跑不通再走配对通道，或用 `tonezero://silence` / `tonezero://check` / `tonezero://restore` 链接打开 ToneZero。要完整功能，请用 SideStore、AltStore 或 Feather 安装。
 
 **手动安装**
 

@@ -2,9 +2,9 @@
 //  BackupView.swift
 //  ToneZero
 //
-//  Original-tone backup: listen to the saved copies, read the tones currently
-//  installed, and export everything as one ZIP. Measurement runs off the main
-//  thread and export opens a real share sheet.
+//  Listen to the saved originals and to the tones currently installed on the
+//  device. File management (export, import, delete, re-back up) lives in
+//  FileBrowserView, reached from Settings › Manage backup files.
 //
 
 import SwiftUI
@@ -20,9 +20,6 @@ struct BackupView: View {
     @State private var systemData: [String: Data] = [:]
     @State private var loudness: [String: ToneSilenceMeasurement] = [:]
     @State private var reading = false
-    @State private var exporting = false
-    @State private var errorText: String?
-    @State private var shareItem: ArchiveShareItem?
 
     var body: some View {
         NavigationStack {
@@ -37,32 +34,11 @@ struct BackupView: View {
                             backupRow(entry)
                         }
                     }
-                    Button {
-                        exportArchive()
-                    } label: {
-                        HStack(spacing: 8) {
-                            if exporting {
-                                ProgressView()
-                            } else {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                            Text(exporting ? "Exporting…" : "Export backup as ZIP")
-                        }
-                    }
-                    .disabled(exporting)
                 } header: {
-                    Text("Original Tone Backup")
+                    Text("Saved originals")
                 } footer: {
-                    Text("Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere.")
+                    Text("Tap a row to listen. To export, import, delete or refresh these files, use Manage backup files in Settings.")
                         .font(.footnote)
-                }
-
-                if let errorText {
-                    Section {
-                        Label(errorText, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(ToneDesign.amber)
-                    }
                 }
 
                 Section {
@@ -91,13 +67,13 @@ struct BackupView: View {
                 } header: {
                     Text("Tones on the device")
                 } footer: {
-                    Text("Reads the disclosure tones currently installed, so you can compare them with the backup.")
+                    Text("Reads the disclosure tones currently installed, so you can compare them with the saved originals.")
                         .font(.footnote)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(ToneBackdrop())
-            .navigationTitle("Backup")
+            .navigationTitle("Play tones")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -105,9 +81,6 @@ struct BackupView: View {
                 }
             }
             .onAppear { reload() }
-            .sheet(item: $shareItem) { item in
-                ActivitySheet(items: [item.url])
-            }
         }
     }
 
@@ -136,8 +109,8 @@ struct BackupView: View {
         .disabled(!entry.exists)
     }
 
-    /// Reads the tones currently installed and lets the user play the copy —
-    /// the same preview the backup rows offer, without placing a call.
+    /// Reads the tones currently installed and lets the user play the copy,
+    /// the same preview the saved-original rows offer, without placing a call.
     private func systemRow(_ item: StoredFile) -> some View {
         let id = "system-\(item.displayName)"
         let playable = systemData[item.displayName] != nil
@@ -199,7 +172,6 @@ struct BackupView: View {
 
     private func readSystemTones() {
         reading = true
-        errorText = nil
         Task {
             let data = await model.readSystemTones()
             let outcome = await Task.detached(priority: .userInitiated) {
@@ -212,27 +184,6 @@ struct BackupView: View {
         }
     }
 
-    private func exportArchive() {
-        guard !exporting else { return }
-        exporting = true
-        errorText = nil
-        Task {
-            let result: (URL?, String?) = await Task.detached(priority: .userInitiated) { () -> (URL?, String?) in
-                do {
-                    return (try BackupArchive.make(), nil)
-                } catch {
-                    return (nil, error.localizedDescription)
-                }
-            }.value
-            exporting = false
-            if let url = result.0 {
-                shareItem = ArchiveShareItem(url: url)
-            } else {
-                errorText = result.1 ?? String(localized: "There is nothing to export yet.")
-            }
-        }
-    }
-
     private nonisolated static func measure(_ targets: [(String, URL)]) -> [String: ToneSilenceMeasurement] {
         var measured: [String: ToneSilenceMeasurement] = [:]
         for (key, url) in targets {
@@ -242,11 +193,6 @@ struct BackupView: View {
         }
         return measured
     }
-}
-
-private struct ArchiveShareItem: Identifiable {
-    let url: URL
-    var id: String { url.path }
 }
 
 private struct SystemToneOutcome: Sendable {

@@ -69,7 +69,7 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 
 **下载 IPA 用其他工具或证书自己签。** 大多数侧载工具在签名时可以指定 App ID / Bundle ID / provisioning identifier，把它设成 `com.tonezero.app`。检查接受这个精确值，也接受带团队前缀的 `团队ID.com.tonezero.app`；通配符（`*`、`.*`）和其他标识一律拒绝。证书类型不限：免费 Apple ID、付费开发者、Ad-Hoc 都能过，也不需要 Siri 权限。有些工具默认改写标识，最常见的是 Signulous，它会写成 `app.xxx.yyy`；在那儿打开 **Match provisioning identifier**，让标识保持 `com.tonezero.app`。
 
-**怎么确认签对了。** 向导第 3 步的直写检测是只读的，标识不对会当场报签名不匹配；装好之后到 设置 › 系统兼容性 看「直写通道」一行和失败原因，设置 › 运行日志 › 查看日志里还会记一条签名摘要（`appid=`、`bundle=`、`identifiesAs=`、`bundleMatch=`）。
+**怎么确认签对了。** 向导第 3 步的直写检测是只读的，以真机实测为准：先真正连接、读一个提示音，再下结论。通道能用就判可用，哪怕签名标识不一致（LiveContainer 里就是这样）。只有当 XPC 连接本身失败、同时标识也不一致时，才报签名不匹配；读文件失败则保留它自己的原因。装好之后到 设置 › 系统兼容性 看「直写通道」一行和失败原因，设置 › 运行日志 › 查看日志里还会记一条签名摘要（`appid=`、`bundle=`、`identifiesAs=`、`bundleMatch=`）。
 
 换成别的 ID 会装成第二个 App：路由、配对和备份都留在旧 App 的容器里，先导出 ZIP。不主动导出，数据就不出 App 容器：没有 App Group、没有 iCloud 容器，也不和其他 App 共享钥匙串。
 
@@ -302,7 +302,7 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 
 **换手机怎么办？** 在新手机上重新检测通道、重新配对，静音件是按新设备生成的。想要旧手机的副本，先导出 ZIP。
 
-**LiveContainer 里能用吗？** 那是受限环境：Siri 短语、快捷指令动作、后台自动化都没有；直写通道大概过不了签名检查（客人跑在宿主的签名身份下），只能用配对通道，而且配对、Wi-Fi、隧道也得在容器里。完整功能请用 SideStore、AltStore 或 Feather 正常安装。
+**LiveContainer 里能用吗？** 那是受限环境：Siri 短语、快捷指令动作、后台自动化都没有。直写通道由真机实测决定，不看签名标识：客人看到的是宿主的标识、会报 Bundle ID 不一致，但只要宿主自己的签名有效，连接和读取就能成功，通道照样可用（真机已验证）。所以先试直写通道，别被那条标识不一致的提示吓退。真跑不通时再考虑配对通道，配对、Wi-Fi、隧道也得在容器里。完整功能请用 SideStore、AltStore 或 Feather 正常安装。
 
 **搞不定的其他情况？** 见下面这张表。
 
@@ -315,9 +315,9 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 | 配对设置的 Check connection 说缺 Wi-Fi 或隧道 | 检查本身没问题：先连上再点一次。 |
 | 配对页一直停在六个圆点或 Waiting for pairing… | 那要的是解锁密码。配对码随后出现在 ToneZero 通知里。仍不行就导入电脑上做的配对文件。 |
 | 首页说配对通道不可用 | 从 27.2 beta 3 起 Apple 关了 AirTraffic，只影响配对通道；提示音不会被改动。点「重新检测通道」改用直写（无版本闸门）。想还原原件就改一次系统语言，或让可用的直写通道还原。 |
-| 直写通道报签名不匹配 | 签名后的标识不是 `com.tonezero.app`，常见于改写 Bundle ID 的工具。设成匹配 provisioning identifier（Signulous：Match provisioning identifier），重签重装。 |
+| 直写通道报签名不匹配 | XPC 连接失败，且签名后的标识不是 `com.tonezero.app`，常见于改写 Bundle ID 的工具。设成匹配 provisioning identifier（Signulous：Match provisioning identifier），重签重装。只要连接和读取都正常，单凭标识不一致不会拦住通道，所以 LiveContainer 里不该出现这条。 |
 | 直写通道说没有 carrier | 打开 iCloud Drive，或确认「我的 iPhone › ToneZero › ToneZeroBackups」在文件 App 里可见（打开一次 App 就会建），再测。 |
-| 直写通道说 Library refused 或服务不可用 / 卡住 | 签名匹配了，但 `siriactionsd` 拒绝读或没响应。重启、重开 App 再测；若这个 iOS 在配对窗口内（18.1 – 27.2 beta 2），可切到配对通道。 |
+| 直写通道说 Library refused 或服务不可用 / 卡住 | `siriactionsd` 拒绝读或没响应。重启、重开 App 再测；若这个 iOS 在配对窗口内（18.1 – 27.2 beta 2），可切到配对通道。 |
 | 直写通道说必需原件缺失或读不了 | 改一次系统语言让 iOS 重建提示音，再测。 |
 | 静音失败，说某个提示音读不了 | 静音要和原件规格一致，不会盲写。改一次系统语言再试。 |
 | 静音成功但未确认 | 锁屏运行和复用缓存的运行只写不读。解锁后点**检查**确认。 |

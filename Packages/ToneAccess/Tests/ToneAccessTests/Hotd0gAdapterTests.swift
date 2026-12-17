@@ -66,7 +66,7 @@ final class Hotd0gAdapterTests: XCTestCase {
         XCTAssertEqual(r.error, .environment(.channelPatched))
     }
 
-    // MARK: - Signature gating (4097)
+    // MARK: - Signature attribution (4097)
 
     func testBundleMismatchParsed() {
         let info = Hotd0gSigningInfo([
@@ -77,13 +77,52 @@ final class Hotd0gAdapterTests: XCTestCase {
         XCTAssertEqual(info.applicationIdentifier, "TEAM.com.other.app")
     }
 
-    func testProbeShortCircuitsOnSignatureMismatch() async {
+    /// LiveContainer case: the kernel sees the host signature while the guest
+    /// app sees its own bundle id, so bundleMismatch is true even though every
+    /// real operation succeeds. The identifier must not veto a working channel.
+    func testProbeReadyWhenMismatchButRealAttemptsSucceed() async {
         let bridge = FakeBridge(signingMismatch: true)
         let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
         let result = await adapter.probe()
+        XCTAssertEqual(result, .ready)
+        XCTAssertEqual(bridge.connectCount, 1, "connect is always attempted for real")
+        XCTAssertEqual(bridge.readPaths, ["/probe/file"])
+    }
+
+    /// A mismatched identity is a signature problem only at the XPC connect
+    /// step — that is where 4097 is produced.
+    func testProbeConnectFailureWithMismatchIsSignatureMismatch() async {
+        let bridge = FakeBridge(
+            signingMismatch: true,
+            connectResult: .init(ok: false, stage: "connect", detail: "4097")
+        )
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        let result = await adapter.probe()
         XCTAssertEqual(result, .signatureMismatch)
-        XCTAssertEqual(bridge.connectCount, 0, "must not touch XPC when signature is wrong")
-        XCTAssertEqual(bridge.readPaths.isEmpty, true)
+        XCTAssertEqual(bridge.resetCount, 1, "the real attempt still runs first")
+    }
+
+    /// A file-read failure under a mismatch keeps its own honest reason. In a
+    /// guest container a missing carrier is not a signing problem; blaming the
+    /// signature would send the user off to re-sign for no gain.
+    func testProbeReadCarrierMissingWithMismatchStaysCarrierMissing() async {
+        let bridge = FakeBridge(
+            signingMismatch: true,
+            readResult: .init(ok: false, stage: "grant", detail: "no carrier", reason: "carrierMissing")
+        )
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        let result = await adapter.probe()
+        XCTAssertEqual(result, .unavailable(reason: "carrierMissing"))
+    }
+
+    func testProbeReadOriginalMissingWithMismatchStaysOriginalMissing() async {
+        let bridge = FakeBridge(
+            signingMismatch: true,
+            readResult: .init(ok: false, stage: "open", detail: "missing", reason: "originalMissing")
+        )
+        let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
+        let result = await adapter.probe()
+        XCTAssertEqual(result, .unavailable(reason: "originalMissing"))
     }
 
     // MARK: - Probe branches
@@ -159,11 +198,13 @@ final class Hotd0gAdapterTests: XCTestCase {
         XCTAssertEqual(bridge.resetCount, 1, "each explicit probe drops a stale carrier")
     }
 
-    func testProbeDoesNotResetCarrierOnSignatureMismatch() async {
+    func testProbeResetsCarrierBeforeEveryRealAttempt() async {
+        // Even under a reported mismatch the channel gets a real attempt, so
+        // the stale carrier is dropped first just as on any other probe.
         let bridge = FakeBridge(signingMismatch: true)
         let adapter = Hotd0gAdapter(bridge: bridge, probePath: "/probe/file")
         _ = await adapter.probe()
-        XCTAssertEqual(bridge.resetCount, 0, "nothing to search when the signature is wrong")
+        XCTAssertEqual(bridge.resetCount, 1, "a real attempt always re-searches the carrier")
     }
 
     func testFailureReasonFallsBackFromDetailAndErrno() {

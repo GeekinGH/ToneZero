@@ -17,7 +17,6 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var showingSettings = false
-    @State private var showingJournal = false
     @State private var showingOnboarding = false
     @State private var pendingWrite: PendingWrite?
     @State private var loggedMotionState = false
@@ -31,7 +30,6 @@ struct HomeView: View {
                     heroCard
                     banners
                     actions
-                    journalRow
                     notesCard
                 }
                 .padding(.horizontal, ToneDesign.pagePadding)
@@ -55,7 +53,6 @@ struct HomeView: View {
             .animation(.easeOut(duration: 0.24), value: model.notice)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showingSettings) { SettingsView() }
-            .sheet(isPresented: $showingJournal) { JournalView() }
             .sheet(isPresented: $showingOnboarding) {
                 SetupWizardView(mode: ToneZeroOnboarding.isUpgradePending ? .upgrade : .fresh)
             }
@@ -80,7 +77,7 @@ struct HomeView: View {
             } message: { prompt in
                 switch prompt {
                 case .silence:
-                    Text("This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change.")
+                    Text(silenceMessage)
                 case .restore:
                     Text(restoreMessage)
                 case .lock:
@@ -697,18 +694,7 @@ struct HomeView: View {
         return present.canRestore && !model.isBusy && model.pairedTransportReady
     }
 
-    // MARK: - Journal & notes
-
-    private var journalRow: some View {
-        // 34 pt row + 11 pt padding top and bottom = 56 pt, the same height
-        // as the primary and secondary buttons above it.
-        ToneCard(padding: 11) {
-            ToneNavRow(title: "Change log", symbol: "clock.arrow.circlepath") {
-                showingJournal = true
-            }
-            .padding(.vertical, -4)
-        }
-    }
+    // MARK: - Notes
 
     private var notesCard: some View {
         ToneCard {
@@ -766,6 +752,15 @@ struct HomeView: View {
         let base = String(localized: "This writes the backed-up originals back to the device. The silence effect will be gone until you apply it again.")
         guard model.supportsLocking && model.lockEnabled else { return base }
         return base + "\n" + String(localized: "File locking is on. The originals must be unlocked to be written back, so they will be unlocked and left unlocked after the restore.")
+    }
+
+    /// Applying silence unlocks any locked tone for the write, then re-locks
+    /// it to the exact state found. Tell the user up front so an on-locked
+    /// write is not a surprise. Quick mode has no dialog and is excluded.
+    private var silenceMessage: String {
+        let base = String(localized: "This writes silent tone files into the system recording-tone folder and overwrites what is there now. If you saved a backup you can restore with one tap; otherwise iOS rebuilds the originals after a system language change.")
+        guard model.supportsLocking && model.lockEnabled else { return base }
+        return base + "\n" + String(localized: "File locking is on. The files will be unlocked for the write and locked again afterwards, so your setting is kept.")
     }
 
     private func handleIncomingURL(_ url: URL) {

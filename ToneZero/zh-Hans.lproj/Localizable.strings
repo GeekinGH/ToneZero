@@ -362,7 +362,6 @@
 "Replaces the two beeps at the start and end of a call recording with silence. Recording itself keeps working." = "把通话录音开头和结尾那两声提示音换成静音，录音本身照常工作。";
 "Quick mode" = "快速模式";
 "Ready · %1$d files · cached %2$@" = "已就绪 · %1$d 个文件 · 缓存于 %2$@";
-"Forget cached silence" = "清除静音缓存";
 "Open the backup folder directly inside ToneZero, without a third-party file tool." = "直接在 ToneZero 内打开备份文件夹，无需第三方文件工具。";
 "The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. It is rebuilt on the device whenever the length or the mode changes — no read and no tunnel — so quick mode keeps working; if a rebuild is not possible, the next unlocked run redoes it from the tones themselves. It sits in Application Support rather than in the backup folder: it is derived data, not a copy of the originals." = "让这台设备静音的那几个文件。保存下来后，快捷指令可以在锁屏状态下完成静音。改动静音时长或模式时，它会在本机就地重建——不读取、不过隧道——所以快速模式照常可用；万一重建失败，下一次解锁运行时也会用提示音本身补做。它放在 Application Support，而不放进备份文件夹——它是派生数据，不是原件的副本。";
 "Local test build (%@) — not a published release. Behaviour may still change before it ships." = "本地测试版（%@）——不是已发布的正式版本，行为在正式发布前仍可能变化。";
@@ -388,8 +387,6 @@
 "Airlift" = "Airlift";
 "Silence customisation · experimental" = "静音自定义 · 实验性";
 "Original length" = "原件等长";
-"Forget the cached silence?" = "要清除锁屏静音副本吗？";
-"Forget" = "清除";
 "A locked-screen Shortcut will have nothing to write until silence runs once with the screen unlocked. Clearing cannot be undone, but the copy is rebuilt from the tones on the device." = "在解锁状态下跑一次静音之前，锁屏快捷指令将没有可写入的字节。\n\n清除后无法撤销，但副本会用设备上的提示音重新生成。";
 "Pair again, import a different pairing file, share the current one, or set the loopback address. The share button sits on that screen because the pairing file is the one record whose loss means pairing again." = "重新配对、导入另一份配对文件、分享当前这份，或设置回环地址。分享按钮放在那一页，因为配对文件是唯一一旦丢失就必须重新配对的数据。";
 "Play a copy of each original, read the tones installed on the device now, or export everything as a ZIP." = "试听每个原件的副本，读取当前设备上已安装的提示音，或把全部内容导出为 ZIP。";
@@ -490,7 +487,6 @@
 "Saved before the first change. Uninstalling or reinstalling deletes it with the app, so export a ZIP to keep a copy elsewhere." = "在首次改动前保存。卸载或重装应用会一并删除它，请导出 ZIP 以在别处保留副本。";
 "Start and stop disclosure tones are replaced with silence sized to each original — or with a shorter length chosen under Settings › Silence customisation. Changing the system language forces the original tones back." = "开始与结束的告知提示音会被静音替换：默认与各自原始提示音等长，也可以在「设置 › 静音自定义」里改选更短的长度。\n\n更改系统语言会强制恢复原始提示音。";
 "Tap the button to read the tones installed on the device now." = "点按按钮读取当前设备上安装的提示音。";
-"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Rebuilt on the device when the length or mode changes." = "让本设备静音的字节数据，用于快捷指令在锁屏时静音提示音。\n\n长度或档位变化时会在设备上重建。";
 "The paired channel reads and writes files through the LocalDevVPN loopback tunnel. That tunnel needs Wi-Fi — it does not work over cellular." = "配对通道通过 LocalDevVPN 回环隧道读写文件。该隧道需要 Wi-Fi——无法在蜂窝网络下工作。";
 "The remembered channel does not support locking. This is a channel capability, not a setting." = "已记住的通道不支持锁定。这是通道能力，不是设置项。";
 "This system version is not verified" = "此系统版本尚未验证";
@@ -640,3 +636,54 @@
 
 /* build 60 — wizard: environment step only for the paired channel */
 "This step only prepares the paired channel: the direct channel needs no Wi-Fi or tunnel and skips it." = "这一步只为配对通道做准备：直写通道不需要 Wi-Fi 或隧道，会直接跳过这里。";
+
+/* build 66 — 备份管理、静音上锁提示、设置页变更记录 */
+"Back up current originals" = "备份当前原始提示音";
+"Backing up…" = "正在备份…";
+"Import backup ZIP" = "导入备份 ZIP";
+"Delete all original backups" = "删除全部原始备份";
+"Delete all original backups?" = "删除全部原始备份？";
+"Delete all" = "全部删除";
+"Delete" = "删除";
+"Saved before the first change. Re-back up after a language change or system upgrade captures the new originals. Export a ZIP to keep a copy; uninstalling deletes the folder, and importing that ZIP restores it." = "首次修改前保存。切换语言或升级系统后重新备份，即可保存新的原始提示音。导出 ZIP 可留一份副本；卸载会删除本文件夹，重装后可用 ZIP 导入恢复。";
+"This removes the saved originals from this device. While the tones are silenced, you will not be able to restore or switch length until you import a backup, re-back up from audible tones, or change the system language once. Export a ZIP first if you want a copy." = "这会删除本机保存的原始提示音。在静音状态下，将无法还原或切换长度，除非导入备份、从可听的原始音重新备份，或把系统语言切换一次。想留副本请先导出 ZIP。";
+"Deleted the original backups. Restore and length switching need them; import a ZIP, re-back up while the tones are audible, or change the system language once." = "已删除原始备份。还原和切换长度都需要原件；请导入 ZIP、在提示音可听时重新备份，或把系统语言切换一次。";
+"Deleted the backup. Restore and length switching need the originals; re-back up while the tones are audible, import a ZIP, or change the system language once." = "已删除该备份。还原和切换长度都需要原件；请在提示音可听时重新备份、导入 ZIP，或把系统语言切换一次。";
+"Saved the current originals as the new backup." = "已将当前原始提示音保存为新备份。";
+"The tones on the device are already silent, so there is no original to back up. Change the system language once to regenerate them, then back up again." = "设备上的提示音已是静音，没有可备份的原始音。请切换一次系统语言让其重新生成，然后再备份。";
+"Nothing changed, so the backup was left as it is." = "没有变化，备份保持原样。";
+"Restored %d original(s) from the backup. You can now restore or switch length." = "已从备份恢复 %d 个原始提示音。现在可以还原或切换长度了。";
+"That ZIP could not be opened as a backup." = "这个 ZIP 无法作为备份打开。";
+"That ZIP has no original tones to restore." = "这个 ZIP 里没有可恢复的原始提示音。";
+"File locking is on. The files will be unlocked for the write and locked again afterwards, so your setting is kept." = "文件锁定已开启。写入时会自动临时解锁，完成后重新上锁，你的设置保持不变。";
+"What ToneZero last recorded about this device. Reading it never touches the device." = "ToneZero 最近记录的本机情况。查看它不会对设备做任何改动。";
+
+/* build 66 — 文件管理从试听页移出 */
+"Play tones" = "播放提示音";
+"Saved originals" = "已保存的原始音";
+"Tap a row to listen. To export, import, delete or refresh these files, use Manage backup files in Settings." = "点一行即可试听。要导出、导入、删除或重新备份，请到设置里的「管理备份文件」。";
+"Manage backup files" = "管理备份文件";
+"Manage silence cache" = "管理静音缓存";
+"Play a copy of each original and read the tones installed on the device now. Export, import, delete and re-back up live under Manage backup files." = "试听保存的原始音，或读取设备当前安装的提示音。导出、导入、删除和重新备份都在「管理备份文件」里。";
+"Reads the disclosure tones currently installed, so you can compare them with the saved originals." = "读取设备当前安装的录音提示音，方便和已保存的原始音对照。";
+"Actions" = "操作";
+"Export as ZIP" = "导出为 ZIP";
+"Tap a file to share it. Deleting is permanent on this device, so export a copy first if you may need it again." = "点文件可分享。删除在本机不可恢复，需要的话请先导出副本。";
+"Re-back up captures the current originals after a language change or system upgrade. Export keeps a copy outside the app; importing that ZIP restores the originals. Uninstalling deletes this folder." = "切换语言或升级系统后，重新备份可保存新的原始音。导出会在 App 外留一份副本，导入 ZIP 可恢复原始音。卸载会删除本文件夹。";
+"The cache holds the bytes that made this device silent. Export keeps a copy; deleting files here is safe because a silence run rebuilds what it needs." = "缓存保存的是让本机静音的文件。导出可留副本；这里删除文件是安全的，下次静音会重建所需文件。";
+"Delete this file?" = "删除这个文件？";
+"Deleted %@." = "已删除 %@。";
+"Clear all cached silence" = "清除全部静音缓存";
+"Clear all cached silence?" = "清除全部静音缓存？";
+"Cleared the silence cache. It rebuilds the next time silence runs while the screen is unlocked." = "已清除静音缓存。下次在解锁状态下执行静音时会重建。";
+"The bytes that made this device silent, kept so a Shortcut can silence the tones while the screen is locked. Export, clear and delete live under Manage silence cache; a silence run rebuilds what it needs." = "让本机静音的字节数据，用于快捷指令在锁屏时静音提示音。导出、清除、删除都在「管理静音缓存」里；下次执行静音会重建所需文件。";
+"The cache holds the bytes that made this device silent. Export keeps a copy; clearing or deleting files here is safe because a silence run rebuilds what it needs." = "缓存保存的是让本机静音的文件。导出可留副本；这里清除或删除文件是安全的，下次静音会重建所需文件。";
+"Rebuilding…" = "重建中…";
+"Rebuild cache by silencing" = "执行静音并重建缓存";
+"Import cache ZIP" = "导入缓存 ZIP";
+"Clear all" = "全部清除";
+"Rebuilding runs silence once and saves the resulting bytes here. Export keeps a copy; importing restores one from another install. A cache from a different device or iOS build is detected and refused, so it is safe to import. Uninstalling deletes this folder." = "重建会执行一次静音，把生成的字节保存在这里。导出可留副本；导入可从另一次安装恢复。来自其他设备或不同 iOS 版本的缓存会被识别并拒绝，所以导入是安全的。卸载会删除本文件夹。";
+"Silence ran and the cache was rebuilt." = "已执行静音并重建缓存。";
+"Restored %d file(s) from the silence cache. It is ready for locked-screen silence." = "已从缓存导入 %d 个文件，可用于锁屏静音。";
+"The imported cache is from a different device or iOS setting, so it will not be used until silence runs again." = "导入的缓存来自其他设备或不同的 iOS 设置，下次执行静音前不会被使用。";
+"That ZIP is not a silence cache export." = "这个 ZIP 不是静音缓存的导出文件。";

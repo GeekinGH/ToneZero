@@ -1,3 +1,42 @@
+## v3.0.2
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+This release makes the direct channel work inside LiveContainer and gives both
+managed folders the same set of file tools.
+
+- **The direct channel is decided by the device, not by a signature precheck.**
+  The adapter used to refuse the direct channel before trying it whenever the
+  signed application identifier did not match the Bundle ID. Inside
+  LiveContainer the guest sees its own Bundle ID while the kernel sees the
+  host's identifier, so a channel that actually worked was rejected. The probe
+  now runs the real connection and file read first; a mismatch is consulted only
+  after a genuine connection failure, and a failed read keeps its own reason
+  (missing carrier, refused grant, missing tone) instead of being misreported
+  as a signature problem. Verified on device: the wizard detects the direct
+  channel as ready, it stays available after the LiveContainer bundle mapping
+  is turned off, and no false signature warning appears.
+- **Backup and cache management now offer the same four actions.** Both
+  "Manage backup files" and "Manage silence cache" can back up, import a ZIP,
+  delete all, and export a ZIP, plus per-file share and delete. For the cache,
+  "back up" runs silence once and saves the resulting bytes; this also rebuilds
+  the quick-mode copy on an already-silent device. Export is disabled when there
+  is nothing worth keeping. Imported ZIPs accept only known file names, and a
+  cache from another device or iOS build is detected by its manifest and refused
+  by the quick path instead of writing stale bytes.
+- **Clearing the cache moved into its manager.** Settings no longer carries a
+  separate "Forget cached silence" button; the action lives with the other
+  cache files, next to the matching controls for backups.
+- **Signing guidance rewritten.** The README now separates installing from a
+  source (the tool signs with the IPA's own Bundle ID) from re-signing an IPA
+  by hand (set the tool's App ID / Bundle ID / provisioning identifier to
+  `com.tonezero.app`, keep a team prefix if present, no wildcard, any
+  certificate, no Siri entitlement needed), and explains how to verify the
+  result. A note in the backup folder warns why its files must be kept.
+- **No pairing or lock behaviour change.** The paired channel, locking, and
+  quick mode keep their existing rules.
+
 ## v3.0.1
 
 Unsigned IPA. Sideload with your own certificate that keeps Bundle ID

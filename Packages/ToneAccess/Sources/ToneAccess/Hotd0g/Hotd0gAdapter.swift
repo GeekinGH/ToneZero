@@ -52,17 +52,26 @@ public final class Hotd0gAdapter: ToneAccess, @unchecked Sendable {
 
     // MARK: - Probe
 
-    /// A full capability check, not just "can connect":
-    ///   1. signature — application-identifier must match the bundle id;
-    ///      a mismatch is exactly what produces NSCocoaErrorDomain 4097.
-    ///   2. connect   — the XPC link (the shim skips the gated control call).
-    ///   3. read      — one real file read, if a probe path was supplied.
-    /// Any version reaches all three steps; there is no OS gate.
+    /// A full capability check driven by what the device actually does, not by
+    /// a preflight verdict (P5: the on-device probe decides the route):
+    ///   1. connect — the XPC link (the shim skips the gated control call).
+    ///   2. read    — one real file read, if a probe path was supplied.
+    ///   3. signing — only a fallback attribution when a real attempt failed.
+    ///
+    /// The signature identifier is diagnostic, not a gate. A guest container
+    /// such as LiveContainer can report a bundle-id mismatch (the kernel sees
+    /// the host's `application-identifier`, the app sees its own bundle id)
+    /// while `siriactionsd` still honours the host's real signature and every
+    /// read/write succeeds. A mismatch is therefore never allowed to reject a
+    /// channel that works. It is consulted only AFTER a real failure, and only
+    /// to explain a failed XPC connect: that is the point where a wrong
+    /// signature produces NSCocoaErrorDomain 4097.
+    ///
+    /// A failed file read keeps its own reason (carrier, grant, missing tone…)
+    /// even when the identifier disagrees. Rewriting those to signatureMismatch
+    /// would send a user with a carrier/grant problem off to re-sign, which
+    /// cannot help. Any version reaches the real attempts; there is no OS gate.
     public func probe() async -> AccessProbe {
-        let signing = bridge.signingInfo()
-        if signing.bundleMismatch {
-            return .signatureMismatch
-        }
         // Explicit probes always re-search the carrier: a folder that appears
         // in Files after launch, or iCloud Drive just switched on, must be
         // picked up. A successful carrier is cached for the rest of this run;
@@ -70,14 +79,24 @@ public final class Hotd0gAdapter: ToneAccess, @unchecked Sendable {
         bridge.resetCarrier()
         let link = bridge.connect()
         guard link.ok else {
+            // Only a failed connection is attributed to a mismatched identity:
+            // that is the signature-sensitive step. Everything else reports the
+            // shim's own reason so the UI can give an accurate next step.
+            if bridge.signingInfo().bundleMismatch {
+                return .signatureMismatch
+            }
             return .unavailable(reason: link.failureReason)
         }
         if let path = probePath {
             let read = await readOne(path)
             if !read.ok {
+                // Honest reason even under a mismatch: in a guest container a
+                // missing carrier or a refused grant is not a signing problem.
                 return .unavailable(reason: read.failureReason)
             }
         }
+        // The real connect (and read, when present) succeeded. That is the
+        // channel's capability; the identifier must not overrule it.
         return .ready
     }
 

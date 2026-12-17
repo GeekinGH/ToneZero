@@ -572,7 +572,7 @@ final class ToneScreenModel: ObservableObject {
         }
     }
 
-    private static func errorText(_ code: String) -> String {
+    static func errorText(_ code: String) -> String {
         switch code {
         case "probeUnavailable", "routeUnavailable":
             return String(localized: "The remembered channel is unavailable. Re-detect the channel.")

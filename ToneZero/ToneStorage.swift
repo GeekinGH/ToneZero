@@ -83,6 +83,9 @@ nonisolated enum ToneStorage {
         // Backups are user data: keep them protected but let device backups
         // include them so a restore can bring the originals back.
         protect(backups)
+        // Leave a plain-language note in the folder people can see in Files,
+        // explaining why the originals there must not be deleted or moved.
+        BackupFolderNotice.ensure(in: backups)
         let backupItems = (try? fm.contentsOfDirectory(at: backups, includingPropertiesForKeys: nil)) ?? []
         for item in backupItems {
             protect(item)
