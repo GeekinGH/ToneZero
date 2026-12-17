@@ -63,9 +63,15 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 
 ### 签名与 Bundle ID
 
-- **保持 `com.tonezero.app`。** 直写通道在读任何 carrier 或文件之前，会先比对签名后的应用标识和 Bundle ID，通配符或别的值一律拒绝。用 Signulous 的话打开 **Match provisioning identifier**。
-- **换个 ID 就变成第二个 App。** 先备份、导出 ZIP：路由、配对和备份都留在旧 App 的容器里，不会跟过来。
-- **不主动导出，数据就不出 App 容器。** 没有 App Group、没有 iCloud 容器，也不和其他 App 共享钥匙串。
+安装方式决定你要不要动签名设置。
+
+**从源安装（SideStore / AltStore / Feather）。** 这些工具按 IPA 里自带的 Bundle ID 签名，不用你设置，装出来的应用标识就是 `com.tonezero.app`。免费 Apple ID 也可以，SideStore / AltStore 每七天会自动续签。
+
+**下载 IPA 用其他工具或证书自己签。** 大多数侧载工具在签名时可以指定 App ID / Bundle ID / provisioning identifier，把它设成 `com.tonezero.app`。检查接受这个精确值，也接受带团队前缀的 `团队ID.com.tonezero.app`；通配符（`*`、`.*`）和其他标识一律拒绝。证书类型不限：免费 Apple ID、付费开发者、Ad-Hoc 都能过，也不需要 Siri 权限。有些工具默认改写标识，最常见的是 Signulous，它会写成 `app.xxx.yyy`；在那儿打开 **Match provisioning identifier**，让标识保持 `com.tonezero.app`。
+
+**怎么确认签对了。** 向导第 3 步的直写检测是只读的，标识不对会当场报签名不匹配；装好之后到 设置 › 系统兼容性 看「直写通道」一行和失败原因，设置 › 运行日志 › 查看日志里还会记一条签名摘要（`appid=`、`bundle=`、`identifiesAs=`、`bundleMatch=`）。
+
+换成别的 ID 会装成第二个 App：路由、配对和备份都留在旧 App 的容器里，先导出 ZIP。不主动导出，数据就不出 App 容器：没有 App Group、没有 iCloud 容器，也不和其他 App 共享钥匙串。
 
 ### 从 2.x 升级
 
@@ -274,7 +280,7 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 
 **直写通道为什么说「没有 carrier」？** hotd0g 借一个 FileProvider bookmark 拿访问凭证。ToneZero 先查自己的 Documents（备份文件夹让它出现在文件 App 里），再查 iCloud Drive，再看得到的其他 FileProvider 存储。报「没有 carrier」时，打开 iCloud Drive，或确认「我的 iPhone › ToneZero › ToneZeroBackups」出现在文件 App 里，再测一次。
 
-**用什么证书、能不能用免费 Apple ID？** 能，只要签名后的应用标识还是 `com.tonezero.app`。免费 Apple ID、付费开发者证书、Ad-Hoc 描述文件都可以，检查的是签名标识，不是证书类型。会改写标识的工具（Signulous 写成 `app.xxx.yyy`）要设成匹配 provisioning identifier；改成别的标识就装成第二个 App，先导出备份和配对文件。免费 Apple ID 签名七天有效，SideStore / AltStore 会自动刷新。ToneZero 不申请 Siri 权限、不用 App Group、不需要 iCloud 容器。
+**用什么证书、能不能用免费 Apple ID？** 能，什么签名工具都行。见[签名与 Bundle ID](#签名与-bundle-id)：从源安装不用设置；自己签 IPA 时，标识要保持 `com.tonezero.app`，检查的是这个标识，不是证书类型。免费 Apple ID 签名七天有效，SideStore / AltStore 会自动刷新。
 
 **我的手机会走哪条通道？** 向导检测结果那条。它总是先试直写，能读到提示音就记住，你永远不会被要求配对、Wi-Fi 或隧道。只有直写检测失败、且这个 iOS 还允许时，才会落到配对通道，或你自己选它。之后可以在设置里测另一条。
 

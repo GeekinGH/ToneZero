@@ -30,7 +30,7 @@ What it does **not** remove: the three "du… du… du…" countdown beeps, the 
 - iPhone or iPad on **iOS/iPadOS 18.1 or later**.
 - **Paired channel:** only iOS/iPadOS 18.1 – 27.2 beta 2 (Apple closed AirTraffic in 27.2 beta 3), plus Wi-Fi, the LocalDevVPN loopback tunnel connected, and a pairing file (on-device pairing on iOS 27+; otherwise a pairing file from iloader or idevice_pair).
 - **Direct channel:** no Wi-Fi, tunnel or pairing. Needs a FileProvider carrier: iCloud Drive, or the visible folder **On My iPhone › ToneZero › ToneZeroBackups**.
-- **Certificate:** free Apple ID, paid developer or Ad-Hoc all work, **as long as the signed app keeps Bundle ID `com.tonezero.app`**. Tools that rewrite the Bundle ID (Signulous writes `app.xxx.yyy` by default) must have *Match provisioning identifier* switched on, or the direct channel fails with a signature mismatch.
+- **Certificate:** free Apple ID, paid developer or Ad-Hoc all work, **as long as the signed app keeps Bundle ID `com.tonezero.app`**. SideStore, AltStore and Feather sign with the IPA's own ID, so there is nothing to set. If you download the IPA and sign it yourself, set the tool's App ID / provisioning identifier to `com.tonezero.app` (a `TEAMID.com.tonezero.app` form is accepted; wildcards are not). Tools that rewrite the ID (Signulous writes `app.xxx.yyy` by default) must have *Match provisioning identifier* switched on, or the direct channel fails with a signature mismatch. The wizard's step-3 direct-channel test tells you immediately whether the signature is right.
 
 ## Install
 
@@ -111,7 +111,7 @@ ToneZero **不会**去除的声音：开头三声「嘟。。嘟。。嘟。。�
 - iPhone 或 iPad，**iOS/iPadOS 18.1 及以上**。
 - **配对通道：** 只支持 iOS/iPadOS 18.1 – 27.2 beta 2（Apple 在 27.2 beta 3 关闭了 AirTraffic），并且需要 Wi-Fi、已连接的 LocalDevVPN 回环隧道和一份配对文件（iOS 27 及以上可机上配对；否则用 iloader 或 idevice_pair 生成配对文件）。
 - **直写通道：** 不需要 Wi-Fi、隧道或配对。需要一个 FileProvider 载体：iCloud Drive，或「文件」里看得见的 **我的 iPhone › ToneZero › ToneZeroBackups**。
-- **证书：** 免费 Apple ID、付费开发者证书、Ad-Hoc 描述文件都可用，**前提是签名后的 App 保持 Bundle ID `com.tonezero.app`**。会改写 Bundle ID 的工具（Signulous 默认写成 `app.xxx.yyy`）必须打开 *Match provisioning identifier*，否则直写通道会报签名不匹配。
+- **证书：** 免费 Apple ID、付费开发者证书、Ad-Hoc 描述文件都可用，**前提是签名后的 App 保持 Bundle ID `com.tonezero.app`**。SideStore、AltStore、Feather 按 IPA 自带的 ID 签名，不用设置；下载 IPA 自己签时，把工具的 App ID / provisioning identifier 设成 `com.tonezero.app`（`团队ID.com.tonezero.app` 这种形式也算匹配，通配符不行）。会改写 Bundle ID 的工具（Signulous 默认写成 `app.xxx.yyy`）必须打开 *Match provisioning identifier*，否则直写通道会报签名不匹配。向导第 3 步的直写检测会当场告诉你签名对不对。
 
 ## 安装步骤
 

@@ -63,9 +63,15 @@ The IPA is **unsigned and not on the App Store**; your signing tool re-signs it.
 
 ### Signing and the Bundle ID
 
-- **Keep `com.tonezero.app`.** Before touching any carrier or file, the direct channel compares the signed app's application identifier with the Bundle ID and refuses a wildcard or anything else. On Signulous, switch on **Match provisioning identifier**.
-- **A different ID makes a second app.** Back up and export first: routing, pairing and backups live in the old app's container and won't follow you.
-- **Nothing leaves the app's container unless you export it.** No App Group, no iCloud container, no keychain sharing with other apps.
+How you install decides whether you need to touch signing settings at all.
+
+**Installing from the source (SideStore / AltStore / Feather).** These tools sign the IPA with the Bundle ID already inside it, so there is nothing to set: the installed identifier is `com.tonezero.app` automatically. A free Apple ID works too; SideStore and AltStore refresh the seven-day signature for you.
+
+**Signing a downloaded IPA with another tool or certificate.** Most sideloading tools let you set the App ID / Bundle ID / provisioning identifier when you sign. Set it to `com.tonezero.app`. The check accepts that exact ID or a team-prefixed form such as `TEAMID.com.tonezero.app`, and refuses wildcards (`*` or `.*`) and any other ID. The certificate type does not matter: free Apple ID, paid developer and Ad-Hoc all pass, and no Siri entitlement is needed. Some tools rewrite the ID by default, Signulous being the common case: it writes `app.xxx.yyy`. Turn on **Match provisioning identifier** there so the ID stays `com.tonezero.app`.
+
+**How to tell it worked.** The wizard's step-3 direct-channel test reads only, and reports a signature mismatch at once if the ID is wrong. Afterwards, Settings › System compatibility shows the Direct channel row with the failure reason, and Settings › Runtime Log › View Log records a signing summary (`appid=`, `bundle=`, `identifiesAs=`, `bundleMatch=`).
+
+A different ID installs a second app: routing, pairing and backups stay in the old app's container, so export a ZIP first. Nothing leaves the app's container unless you export it: no App Group, no iCloud container, no keychain sharing with other apps.
 
 ### Upgrading from 2.x
 
@@ -266,7 +272,7 @@ The same three actions sit in the Shortcuts library as **Silence announcement**,
 
 **Why does the direct channel say "no carrier"?** hotd0g borrows a FileProvider bookmark for its access blob. ToneZero checks its own Documents (the backup folder makes it visible in Files), then iCloud Drive, then any other FileProvider storage it can see. If it reports no carrier, turn on iCloud Drive, or make sure On My iPhone › ToneZero › ToneZeroBackups shows up in Files, then test again.
 
-**What certificate, and can I use a free Apple ID?** Yes, as long as the signed app keeps the identifier `com.tonezero.app`. A free Apple ID, paid developer certificate and Ad-Hoc profile all work; the check is on the signed identifier, not the certificate type. A tool that rewrites the ID (Signulous writes `app.xxx.yyy`) must be set to match the provisioning identifier; a different ID installs as a second app, so export the backup and pairing file first. A free Apple ID signature lasts seven days; SideStore/AltStore refresh it. ToneZero requests no Siri entitlement, uses no App Group and needs no iCloud container.
+**What certificate, and can I use a free Apple ID?** Yes, in any signing tool. See [Signing and the Bundle ID](#signing-and-the-bundle-id): from the source there's nothing to set; when you sign the IPA yourself, the ID must stay `com.tonezero.app`, and the check is on that identifier, not the certificate type. A free Apple ID signature lasts seven days; SideStore/AltStore refresh it.
 
 **Which channel will my phone use?** Whatever the wizard's test confirms. It always tries the direct channel first, remembers it if the tones can be read, and never asks you for pairing, Wi-Fi or a tunnel. Only if the direct test fails and this iOS still allows it, or if you pick it, do you end up on the paired channel. You can test the other one later in Settings.
 
