@@ -6,9 +6,11 @@ on:
   # intentionally triggers nothing here, so the same commit is never compiled
   # twice (previously main + tag each ran the full 15-minute archive).
   #
-  # Pre-tag checks are run locally instead: scripts/check-localization.py,
-  # scripts/check-swift-strings.py and swiftc -parse on the changed files.
-  # Project-level compilation still needs Xcode and remains CI-only.
+  # Pre-tag checks: scripts/check-localization.py, scripts/check-swift-strings.py
+  # and swiftc -parse can run on any machine. A manual (`workflow_dispatch`) run
+  # of this workflow additionally runs all Swift package tests and a full Xcode
+  # archive without publishing anything, so contributors without Xcode can
+  # validate a change before it reaches a v* tag.
   push:
     tags:
       - "v*"
@@ -60,6 +62,19 @@ jobs:
         run: |
           python3 scripts/check-localization.py
           python3 scripts/check-swift-strings.py
+
+      # Only manual runs execute the tests. A release tag is already committed
+      # and must not be blocked by a fast-moving test suite; a contributor
+      # pushing from a machine without Xcode can instead dispatch this workflow
+      # on main to get both the tests and a real archive before tagging.
+      - name: Run Swift package tests (manual checks only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          for package in ToneCore ToneAccess ToneUseCases; do
+            echo "== $package =="
+            swift test --disable-sandbox --package-path "Packages/$package"
+          done
 
       - name: Build unsigned archive
         run: |
