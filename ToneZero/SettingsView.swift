@@ -655,15 +655,15 @@ struct SettingsView: View {
                 .font(.footnote)
                 .foregroundStyle(ToneDesign.inkSecondary)
             automationURLRow(
-                title: String(localized: "Silence announcement"),
+                title: "Silence announcement",
                 url: liveContainerURL(for: .silence)
             )
             automationURLRow(
-                title: String(localized: "Check announcement"),
+                title: "Check announcement",
                 url: liveContainerURL(for: .check)
             )
             automationURLRow(
-                title: String(localized: "Restore announcement"),
+                title: "Restore announcement",
                 url: liveContainerURL(for: .restore)
             )
         }
