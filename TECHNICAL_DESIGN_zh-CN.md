@@ -55,7 +55,7 @@ flowchart TB
 | 检查 | `openAppWhenRun` + `.foreground` | 要读；读到一半被挂起会把文件留在原文件夹外 |
 | 恢复 | `openAppWhenRun` + `.foreground` | 要先读当前提示音才知道写什么 |
 
-**Siri 短语由 `ToneZeroShortcuts` 注册。** 3.0 恢复了 `AppShortcutsProvider`，每个 intent 一句短语：`Is \(.applicationName) active?`、`Silence with \(.applicationName)`、`Restore with \(.applicationName)`，本地化在 `AppShortcuts.strings`（简体中文为「是否已静音」「立即静音」「还原提示音」）。每句都必须带应用名 token（App Intents 的硬性要求）；三句开头的词各不相同、后缀不重复，Siri 能直接区分，不会再弹出消歧列表——那正是早先 provider 在真机上踩到的坑。
+**Siri 短语由 `ToneZeroShortcuts` 注册。** 3.0 恢复了 `AppShortcutsProvider`，每个 intent 一句短语：`Is \(.applicationName) active?`、`Silence with \(.applicationName)`、`Restore with \(.applicationName)`，本地化在 `AppShortcuts.strings`（简体中文为「是否已静音」「立即静音」「还原提示音」）。每句都必须带应用名 token（App Intents 的硬性要求）；三句开头的词各不相同、后缀不重复，Siri 能直接区分，不会再弹出消歧列表——那正是早先 provider 在真机上踩到的坑。设置页「快捷指令与 Siri」在运行时读取 `AppShortcuts.strings` 的本地化值并替换应用名 token，所以显示的是当前系统语言的完整短语；同时列出三个本地化的 Intent 动作名，并按 `tonezero://` + Base64 生成三个可复制的 LiveContainer 链接。这一栏只展示既有入口，不改变 Intent、URL 处理或任何设备操作逻辑。
 
 一句短语只能触发一个 intent，没有位置先拉起 LocalDevVPN，所以这套短语配的是设备端缓存而不是隧道：静音短语只写缓存字节，一次写入、不读，锁定屏幕下在两条通道上都能完成。检查与恢复要读，仍保持前台（`openAppWhenRun` + `.foreground`）；配对通道下它们依旧需要 Wi-Fi 与回环隧道，缺任意一项都会立即以 `tunnelDown` 失败（build 64），不再等原生拨号超时。
 

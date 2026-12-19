@@ -270,6 +270,8 @@ IPA **未签名、也不在 App Store**，签名工具会重新签。首次打�
 
 同样的三个动作在快捷指令动作库里叫 **Silence announcement**、**Check announcement**、**Restore announcement**。iOS 只对正常安装的 App（SideStore、AltStore、Feather）显示这些短语和动作；LiveContainer 里的客人 App 不会注册。
 
+**设置 › 快捷指令与 Siri** 会按当前系统语言列出完整短语（含应用名）、快捷指令动作名，以及三种动作对应的 LiveContainer 链接（可复制）。LiveContainer 里只能靠链接转发：链接会打开 App、拿不到返回值，也不能在锁屏下运行。
+
 ## 常见问题（A&Q）
 
 **系统要求是什么？** iPhone 或 iPad，iOS / iPadOS **18.1 或更新**。通话录音从 18.1 才有，之前没有告知声可静音。

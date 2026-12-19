@@ -688,3 +688,15 @@
 "Restored %d file(s) from the silence cache. It is ready for locked-screen silence." = "Restored %d file(s) from the silence cache. It is ready for locked-screen silence.";
 "The imported cache is from a different device or iOS setting, so it will not be used until silence runs again." = "The imported cache is from a different device or iOS setting, so it will not be used until silence runs again.";
 "That ZIP is not a silence cache export." = "That ZIP is not a silence cache export.";
+
+"Shortcuts & Siri" = "Shortcuts & Siri";
+"Siri phrases" = "Siri phrases";
+"Shortcuts actions" = "Shortcuts actions";
+"LiveContainer URLs" = "LiveContainer URLs";
+"Copy" = "Copy";
+"Say the whole phrase, including the app name. Only a normal install (SideStore / AltStore / Feather) registers Siri phrases; LiveContainer guests do not." = "Say the whole phrase, including the app name. Only a normal install (SideStore / AltStore / Feather) registers Siri phrases; LiveContainer guests do not.";
+"Reads the tones and reports the result." = "Reads the tones and reports the result.";
+"Writes the cached silence in one pass." = "Writes the cached silence in one pass.";
+"Writes the saved originals back." = "Writes the saved originals back.";
+"These actions take no parameters. Silence uses the cached bytes and can run from the lock screen; check and restore open the app because they read the tones. The phrases above run the same actions." = "These actions take no parameters. Silence uses the cached bytes and can run from the lock screen; check and restore open the app because they read the tones. The phrases above run the same actions.";
+"Inside LiveContainer only URL forwarding works: the link opens the app, returns no result and cannot run from the lock screen." = "Inside LiveContainer only URL forwarding works: the link opens the app, returns no result and cannot run from the lock screen.";

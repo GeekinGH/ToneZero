@@ -687,3 +687,15 @@
 "Restored %d file(s) from the silence cache. It is ready for locked-screen silence." = "已从缓存导入 %d 个文件，可用于锁屏静音。";
 "The imported cache is from a different device or iOS setting, so it will not be used until silence runs again." = "导入的缓存来自其他设备或不同的 iOS 设置，下次执行静音前不会被使用。";
 "That ZIP is not a silence cache export." = "这个 ZIP 不是静音缓存的导出文件。";
+
+"Shortcuts & Siri" = "快捷指令与 Siri";
+"Siri phrases" = "Siri 语音词";
+"Shortcuts actions" = "快捷指令动作";
+"LiveContainer URLs" = "LiveContainer 链接";
+"Copy" = "复制";
+"Say the whole phrase, including the app name. Only a normal install (SideStore / AltStore / Feather) registers Siri phrases; LiveContainer guests do not." = "请说完整短语，包含应用名。只有常规安装（SideStore / AltStore / Feather）才会注册 Siri 短语；LiveContainer 客人 App 没有。";
+"Reads the tones and reports the result." = "读取提示音并报告结果。";
+"Writes the cached silence in one pass." = "一次写入已缓存的静音字节。";
+"Writes the saved originals back." = "写回已保存的原件。";
+"These actions take no parameters. Silence uses the cached bytes and can run from the lock screen; check and restore open the app because they read the tones. The phrases above run the same actions." = "这些动作不需要参数。「静音提示音」使用缓存字节，锁屏也能运行；「检查提示音」和「恢复提示音」需要读取提示音，会打开 App。上面的 Siri 短语执行的是同一批动作。";
+"Inside LiveContainer only URL forwarding works: the link opens the app, returns no result and cannot run from the lock screen." = "在 LiveContainer 里只有 URL 转发可用：链接会打开 App，拿不到返回值，也不能在锁屏下运行。";

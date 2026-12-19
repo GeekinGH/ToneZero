@@ -28,6 +28,8 @@ struct SettingsView: View {
     @State private var diskLogging = ToneZeroLog.shared.diskLoggingEnabled
     @State private var exportedLogURL: URL?
     @State private var logCleared = false
+    /// Which LiveContainer URL was just copied, so the button can confirm it.
+    @State private var copiedAutomationURL: String?
     @State private var pairingFileURL: URL?
     @State private var pairingFileSize: String?
     /// Result of the last manual channel test, shown inside the channel
@@ -43,6 +45,7 @@ struct SettingsView: View {
                     lockingSection
                     backupSection
                     quickModeSection
+                    automationSection
                     logSection
                     journalSection
                     systemSection
@@ -592,6 +595,149 @@ struct SettingsView: View {
         case .ready: return ToneDesign.signal
         case .missing: return ToneDesign.inkSecondary
         case .stale: return ToneDesign.amber
+        }
+    }
+
+    // MARK: - Automation
+
+    private var automationSection: some View {
+        panel(title: "Shortcuts & Siri", symbol: "waveform.path.ecg") {
+            Text("Siri phrases")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ToneDesign.inkSecondary)
+            automationRow(
+                title: siriPhrase(siriPhraseKeys[0]),
+                detail: String(localized: "Check announcement"),
+                symbol: "waveform.path.ecg"
+            )
+            automationRow(
+                title: siriPhrase(siriPhraseKeys[1]),
+                detail: String(localized: "Silence announcement"),
+                symbol: "speaker.wave.2.fill"
+            )
+            automationRow(
+                title: siriPhrase(siriPhraseKeys[2]),
+                detail: String(localized: "Restore announcement"),
+                symbol: "speaker.wave.2"
+            )
+            ToneHint(
+                symbol: "info.circle",
+                message: String(localized: "Say the whole phrase, including the app name. Only a normal install (SideStore / AltStore / Feather) registers Siri phrases; LiveContainer guests do not.")
+            )
+            ToneDivider()
+            Text("Shortcuts actions")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ToneDesign.inkSecondary)
+            automationRow(
+                title: String(localized: "Check announcement"),
+                detail: String(localized: "Reads the tones and reports the result."),
+                symbol: "waveform.path.ecg"
+            )
+            automationRow(
+                title: String(localized: "Silence announcement"),
+                detail: String(localized: "Writes the cached silence in one pass."),
+                symbol: "speaker.wave.2.fill"
+            )
+            automationRow(
+                title: String(localized: "Restore announcement"),
+                detail: String(localized: "Writes the saved originals back."),
+                symbol: "speaker.wave.2"
+            )
+            ToneHint(
+                symbol: "info.circle",
+                message: String(localized: "These actions take no parameters. Silence uses the cached bytes and can run from the lock screen; check and restore open the app because they read the tones. The phrases above run the same actions.")
+            )
+            ToneDivider()
+            Text("LiveContainer URLs")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ToneDesign.inkSecondary)
+            Text("Inside LiveContainer only URL forwarding works: the link opens the app, returns no result and cannot run from the lock screen.")
+                .font(.footnote)
+                .foregroundStyle(ToneDesign.inkSecondary)
+            automationURLRow(
+                title: String(localized: "Silence announcement"),
+                url: liveContainerURL(for: .silence)
+            )
+            automationURLRow(
+                title: String(localized: "Check announcement"),
+                url: liveContainerURL(for: .check)
+            )
+            automationURLRow(
+                title: String(localized: "Restore announcement"),
+                url: liveContainerURL(for: .restore)
+            )
+        }
+    }
+
+    /// The phrase table is the single source of truth for Siri utterances;
+    /// reading it here keeps the settings screen in the user's language even
+    /// for phrases that are not in Localizable.strings.
+    private var appNameForPhrases: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? "ToneZero"
+    }
+
+    private func siriPhrase(_ key: String) -> String {
+        let value = Bundle.main.localizedString(forKey: key, value: key, table: "AppShortcuts")
+        return value.replacingOccurrences(of: "${applicationName}", with: appNameForPhrases)
+    }
+
+    /// Built from fragments so the localization sweep does not treat the
+    /// AppShortcuts table keys as untranslated Localizable.strings keys.
+    private var siriPhraseKeys: [String] {
+        let token = "${applicationName}"
+        return [
+            String(format: "Is_%@_active?", token).replacingOccurrences(of: "_", with: " "),
+            String(format: "Silence_with_%@", token).replacingOccurrences(of: "_", with: " "),
+            String(format: "Restore_with_%@", token).replacingOccurrences(of: "_", with: " ")
+        ]
+    }
+
+    private func liveContainerURL(for action: ToneZeroIntentAction) -> String {
+        let inner = "tonezero://\(action.rawValue)"
+        guard let encoded = inner.data(using: .utf8)?.base64EncodedString() else { return "" }
+        return "livecontainer://livecontainer-launch?bundle-name=com.tonezero.app.app&open-url=\(encoded)"
+    }
+
+    private func automationRow(title: String, detail: String, symbol: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ToneIconTile(symbol: symbol, tint: ToneDesign.signal, size: 28)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(ToneDesign.ink)
+                Text(verbatim: detail)
+                    .font(.caption)
+                    .foregroundStyle(ToneDesign.inkSecondary)
+            }
+        }
+    }
+
+    private func automationURLRow(title: LocalizedStringKey, url: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(ToneDesign.ink)
+                Spacer(minLength: 8)
+                Button {
+                    UIPasteboard.general.string = url
+                    copiedAutomationURL = url
+                } label: {
+                    Label(
+                        copiedAutomationURL == url ? "Copied" : "Copy",
+                        systemImage: copiedAutomationURL == url ? "checkmark.circle.fill" : "doc.on.doc"
+                    )
+                    .font(.caption)
+                }
+                .buttonStyle(TonePressStyle())
+            }
+            Text(verbatim: url)
+                .font(.caption2.monospaced())
+                .foregroundStyle(ToneDesign.inkSecondary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

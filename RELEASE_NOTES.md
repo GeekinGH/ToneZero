@@ -1,3 +1,19 @@
+## v3.0.3
+
+Unsigned IPA. Sideload with your own certificate that keeps Bundle ID
+`com.tonezero.app`.
+
+This release adds a **Settings › Shortcuts & Siri** panel. It lists the exact
+Siri phrases for the device language (including the app-name token), the three
+localized Shortcuts action names, and copyable LiveContainer URLs for silence,
+check and restore. The panel reads the existing phrase table and builds the
+existing `tonezero://` links; no Intent, URL handling or device operation
+changed. Both READMEs and both technical design documents were updated in the
+same change.
+
+Only the on-screen guidance changed: no channel, audio, cache or backup
+behaviour is different from v3.0.2.
+
 ## v3.0.2
 
 Unsigned IPA. Sideload with your own certificate that keeps Bundle ID

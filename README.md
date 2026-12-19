@@ -262,6 +262,8 @@ What the silence phrase needs:
 
 The same three actions sit in the Shortcuts library as **Silence announcement**, **Check announcement** and **Restore announcement**. iOS only shows the phrases and actions for an app installed normally (SideStore, AltStore, Feather); a LiveContainer guest doesn't register them.
 
+**Settings › Shortcuts & Siri** lists the full phrases for the device language (including the app name), the Shortcuts action names, and copyable LiveContainer URLs for all three actions. Inside LiveContainer only URL forwarding works: the link opens the app, returns no result and cannot run from the lock screen.
+
 ## Common questions (A&Q)
 
 **What are the system requirements?** An iPhone or iPad on iOS/iPadOS **18.1 or newer**. Native call recording arrives in 18.1; before that there are no recording tones to silence.
